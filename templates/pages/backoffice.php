@@ -64,3 +64,9 @@ partial('summary', summary_for($route));
     'paths'   => ['/blog/lumper-fees-detention-pay/', '/resources/bol-template/', '/blog/how-much-does-truck-dispatch-cost/'],
     'exclude' => ['nf-hero-back-office', 'nf-resource-agreement'],
 ]); ?>
+
+<?php ns_read_next([
+    ['path' => '/resources/ifta-calculator/', 'title' => 'IFTA calculator', 'text' => 'Net taxable gallons by state for your quarterly return, one of the jobs the back office takes off your desk.', 'chips' => ['Free', 'Calculator']],
+    ['path' => '/resources/rate-per-mile-calculator/', 'title' => 'Rate per mile calculator', 'text' => 'Check what a load really pays after deadhead and fuel before you book it.', 'chips' => ['Free', 'Calculator']],
+], 'Free tools'); ?>
+

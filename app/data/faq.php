@@ -158,6 +158,39 @@ return [
             'q' => 'What equipment do you dispatch?',
             'a' => 'We dispatch Amazon Relay and dry van freight. Tell us about your trucks and we will tell you honestly if we are a fit.',
         ],
+        [
+            'q' => 'Do you work with a single truck?',
+            'a' => 'Yes. The desk works with owner-operators who run one truck and with small fleets. Scope is agreed before we start.',
+            'link' => ['label' => 'How we onboard', 'path' => '/how-it-works/'],
+        ],
+        [
+            'q' => 'Can one desk handle Amazon Relay and dry van for me?',
+            'a' => 'Yes. The same desk books Amazon Relay blocks and dry van loads outside Amazon, so you keep one team and one channel on WhatsApp.',
+            'link' => ['label' => 'Amazon Relay dispatch', 'path' => '/amazon-relay-dispatch/'],
+        ],
+        [
+            'q' => 'Who talks to the brokers?',
+            'a' => 'The desk does. Brokers get check calls and ETAs without you picking up the phone, and every update reaches you on WhatsApp.',
+            'link' => ['label' => 'Load tracking', 'path' => '/load-tracking/'],
+        ],
+    ],
+
+    // /load-tracking/ (fase AP: respuestas ya afirmadas en el sitio)
+    'tracking' => [
+        [
+            'q' => 'What does load tracking include?',
+            'a' => 'Every trip is followed from pickup to POD, with ETAs, arrivals and departures logged and kept with the load.',
+        ],
+        [
+            'q' => 'How do I get tracking updates?',
+            'a' => 'On WhatsApp, at every stage of the load, so you follow the trip in the channel you already use.',
+            'link' => ['label' => 'How it works', 'path' => '/how-it-works/'],
+        ],
+        [
+            'q' => 'What happens when a load has a problem?',
+            'a' => 'Incidents are handled with evidence: arrival timestamps and photos stay on file, so detention or a dispute can be documented and followed up.',
+            'link' => ['label' => 'How to get it paid', 'path' => '/blog/lumper-fees-detention-pay/'],
+        ],
     ],
 
     // /amazon-relay-dispatch/ (copy-relay.md)

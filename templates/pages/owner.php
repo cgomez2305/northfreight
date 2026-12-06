@@ -19,6 +19,13 @@ $getItems = array_map(static fn(array $g): array => [
     'href' => wa("Hi, I'm an owner-operator and I'd like to talk about " . strtolower($g[1]) . ' with NorthStar.'),
     'label' => 'Ask the desk about ' . strtolower($g[1]) . ' on WhatsApp',
 ], $gets);
+$ask = [
+    ['code' => 'FREIGHT', 'q' => 'Which freight do they book?', 'a' => 'Amazon Relay and dry van, with backhauls booked so your truck does not come back empty.', 'path' => '/dry-van-dispatch/', 'cta' => 'Dry van dispatch'],
+    ['code' => 'ACCESS', 'q' => 'Do they need your login?', 'a' => 'Not with us. For Amazon Relay you invite the desk from your own account, so we never handle your login credentials.', 'path' => '/amazon-relay-dispatch/', 'cta' => 'Amazon Relay dispatch'],
+    ['code' => 'BILLING', 'q' => 'How and when do you pay?', 'a' => 'Billing is weekly, and you can cancel whenever you want by settling your last weekly payment.', 'path' => '/blog/how-much-does-truck-dispatch-cost/', 'cta' => 'What dispatchers charge'],
+    ['code' => 'START', 'q' => 'Can you start with a new MC?', 'a' => 'Yes. We work with newly issued MC authorities. You still need active insurance, equipment and the documents to operate.', 'path' => '/blog/amazon-relay-requirements/', 'cta' => 'Amazon Relay requirements'],
+];
+$ask = array_values(array_filter($ask, static fn(array $a): bool => route_is_live($a['path'])));
 $control = [
     'Every load approved by you',
     'Updates on WhatsApp, where you already work',
@@ -58,6 +65,15 @@ partial('summary', summary_for($route));
     'extra'   => ns_checks($control, 'What staying in control means'),
 ]); ?>
 
+<section class="section" aria-labelledby="owner-ask">
+  <div class="container stack">
+    <?php partial('section-head', ['id' => 'owner-ask', 'title' => 'What to ask before you sign with a dispatcher']); ?>
+    <div class="g2">
+      <?php foreach ($ask as $a): partial('card', ['variant' => 'link', 'code' => $a['code'], 'title' => $a['q'], 'text' => $a['a'], 'href' => url($a['path']), 'cta' => $a['cta']]); endforeach; ?>
+    </div>
+  </div>
+</section>
+
 <?php partial('tabs', [
     'id'      => 'owner-setups',
     'title'   => 'Running more than one truck?',
@@ -86,7 +102,7 @@ partial('summary', summary_for($route));
 <?php endif; ?>
 
 <?php ns_read_next([
-    ['path' => '/blog/how-much-does-truck-dispatch-cost/', 'title' => 'How much does truck dispatch service cost?', 'text' => 'The ways dispatchers charge and the red flags to check before you sign.', 'chips' => ['Article']],
+    ['path' => '/blog/how-much-does-truck-dispatch-cost/', 'title' => 'How much does truck dispatch service cost?', 'text' => 'Percentage of the gross, flat fee or per load: what each model costs an owner-operator.', 'chips' => ['Article']],
     ['path' => '/blog/lumper-fees-detention-pay/', 'title' => 'Lumper fees and detention pay', 'text' => 'How to document both and actually get paid.', 'chips' => ['Article']],
 ]); ?>
 

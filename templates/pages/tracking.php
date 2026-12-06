@@ -68,3 +68,5 @@ partial('summary', summary_for($route));
     ['path' => '/how-it-works/', 'title' => 'How truck dispatching works with NorthStar', 'text' => 'Where load tracking fits in a load, stage by stage.', 'chips' => ['How it works']],
     ['path' => '/blog/lumper-fees-detention-pay/', 'title' => 'Lumper fees and detention pay', 'text' => 'How to document both and actually get paid.', 'chips' => ['Article']],
 ]); ?>
+
+<?php partial('faq', ['items' => route_faq_items($route), 'title' => 'Load tracking questions', 'pre_cta' => true]); ?>

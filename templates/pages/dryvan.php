@@ -40,6 +40,16 @@ partial('summary', summary_for($route));
   </div>
 </section>
 
+<section class="section" aria-labelledby="dv-flow">
+  <div class="container stack">
+    <?php partial('section-head', ['id' => 'dv-flow', 'title' => 'From the load board to the signed POD']); ?>
+    <div class="sv-prose">
+      <p class="t-body">We search freight on DAT and negotiate the rate for each load, and you approve every load before we book it. As part of our <a href="<?= e(url('/')) ?>">truck dispatch services</a>, we plan the route around your hours of service, send the broker packet and rate confirmation, and make the check calls so brokers get ETAs without you picking up the phone.</p>
+      <p class="t-body">After delivery the <a href="<?= e(url('/trucking-back-office/')) ?>">trucking back office</a> collects the BOL and POD and documents detention when it applies, while <a href="<?= e(url('/load-tracking/')) ?>">load tracking</a> keeps you updated on WhatsApp at every stage. We also book backhauls so your truck does not come back empty. If you are an <a href="<?= e(url('/dispatch-for-owner-operators/')) ?>">owner-operator</a>, <a href="<?= e(url('/our-desk/')) ?>">meet the desk</a> that does the work.</p>
+    </div>
+  </div>
+</section>
+
 <?php partial('photo-card', [
     'id'      => 'dv-desk',
     'flip'    => true,
@@ -47,12 +57,12 @@ partial('summary', summary_for($route));
     'lead'    => 'The same desk books, tracks and documents every load, as one team.',
     'image'   => ['base' => 'nf-check-dry-van-interior', 'alt' => 'Inside an empty dry van trailer, looking out through the open rear doors toward a warehouse with loading docks', 'pos' => '50% 55%'],
     'bgvideo' => 'dryvan-interior',   // fase Y: video de Carlos (V08, interior vacío del tráiler, 8 s, una pasada); póster de escritorio nf-check-dry-van-interior-vid
-    'extra'   => ns_checks(['You approve every load', 'Updates on WhatsApp, where you already work', 'A record of every load', 'A team, not a single dispatcher'], 'What working with the desk means'),
+    'extra'   => ns_checks(['You approve every load', 'Updates on WhatsApp at every stage of the load', 'BOL and POD collected after delivery', 'Detention documented when it applies'], 'What working with the desk means'),
 ]); ?>
 
 <?php ns_read_next([
-    ['path' => '/how-it-works/', 'title' => 'How truck dispatching works with NorthStar', 'text' => 'Scope, contacts and the day-to-day, step by step.', 'chips' => ['How it works']],
-    ['path' => '/blog/how-much-does-truck-dispatch-cost/', 'title' => 'How much does truck dispatch service cost?', 'text' => 'The ways dispatchers charge and the red flags to check before you sign.', 'chips' => ['Article']],
+    ['path' => '/how-it-works/', 'title' => 'How truck dispatching works with NorthStar', 'text' => 'How the desk takes on a new truck, from scope and contacts to the first load.', 'chips' => ['How it works']],
+    ['path' => '/blog/how-much-does-truck-dispatch-cost/', 'title' => 'How much does truck dispatch service cost?', 'text' => 'What a dispatcher can charge for dry van freight and what the fee should include.', 'chips' => ['Article']],
 ]); ?>
 
 <?php partial('faq', ['items' => route_faq_items($route), 'title' => 'Dry van dispatch questions', 'surface' => 'light', 'pre_cta' => true]); ?>

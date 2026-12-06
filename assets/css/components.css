@@ -783,3 +783,9 @@ html[lang="es-US"] .nav__link--xl { display: none; }
   .lang-switch--nav { margin-right: 2px; padding-left: 4px; }
   .nav__link, .nav__trigger { padding: 0 9px; }
 }
+
+/* Texto corrido con enlaces contextuales en páginas de servicio (fase AP) */
+.sv-prose { max-width: var(--prose); }
+.sv-prose p { margin: 0 0 18px; line-height: 1.7; color: var(--text-2); }
+.sv-prose a { color: var(--cyan-light); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.sv-prose a:hover, .sv-prose a:focus-visible { text-decoration-thickness: 2px; }
