@@ -23,6 +23,8 @@ return static function (array $ctx): void {
         // Q4a
         '/prospectos' => ['prospectos'], '/referidos' => ['referidos'], '/vacantes' => ['vacantes'], '/vacantes/new' => ['vacantes'], '/config?tab=prospectos' => ['config', 'cfg-prospectos'],
         '/reportes' => ['charts', 'viz', 'reportes'], '/resultados' => ['charts', 'viz', 'reportes'], '/informes' => ['reportes'], '/comunicaciones' => ['comms'], '/comunicaciones/inscripciones' => ['comms'], '/comunicaciones/envios' => ['comms'],
+        // AQ · correos en lote a prospectos
+        '/prospectos/correos' => ['comms', 'pmail'], '/prospectos/correos/nueva' => ['comms', 'pmail'],
         // Fase AM
         '/importar' => ['datos'],
     ];
@@ -53,15 +55,17 @@ return static function (array $ctx): void {
     T::ok($size('panel') < 35000, 'panel.css (base) mide menos de 35 KB: ' . $size('panel') . ' bytes (antes de Q2b-F: 51.353)');
     // ------------------------------------------------------------------ Barra lateral y migas por rol
     $r = $s->get('/');
-    T::ok(str_contains($r['body'], 'href="/pipeline"') && str_contains($r['body'], 'href="/tareas"') && str_contains($r['body'], 'href="/config"') && str_contains($r['body'], 'href="/actividad"') && str_contains($r['body'], 'Administración'), 'administrador: la barra lateral trae Pipeline, Tareas, Configuración y Actividad');
-    T::ok(str_contains($r['body'], 'href="/reportes"') && str_contains($r['body'], 'href="/informes"') && str_contains($r['body'], 'href="/comunicaciones"'), 'administrador: la barra lateral trae Reportes, Informes y Comunicaciones (Q3)');
+    T::ok(str_contains($r['body'], 'data-tip="Leads"') && str_contains($r['body'], 'href="/tareas"') && str_contains($r['body'], 'href="/config"') && str_contains($r['body'], 'href="/actividad"') && str_contains($r['body'], 'data-tip="Configuración"'), 'administrador: la barra lateral trae Leads, Tareas, Configuración y Actividad');
+    T::ok(str_contains($r['body'], 'href="/reportes"') && str_contains($r['body'], 'href="/comunicaciones"') && str_contains($r['body'], 'href="/prospectos"'), 'administrador: la barra lateral trae Prospectos, Reportes y Comunicaciones (Q3)');
+    $side = (string) preg_replace('#^.*?<aside class="side"(.*?)</aside>.*$#s', '$1', $r['body']);
+    T::ok(!str_contains($side, 'data-tip="Pipeline"') && !str_contains($side, 'data-tip="Bandeja"') && !str_contains($side, 'data-tip="Informes"') && !str_contains($side, 'Correos a prospectos'), 'fase AR: el menú no repite accesos (Pipeline = Leads › Tablero, Bandeja = campana, Informes y Correos son pestañas de su sección)');
     $v = $s->another();
     T::ok($v->login($viewer['email']), 'login del lector');
     $r = $v->get('/');
     T::eq([$r['status'], Infra::header($r, 'location')], [303, '/resultados'], 'lector: / lo lleva a /resultados');
     $r = $v->get('/resultados');
     T::ok($r['status'] === 200 && str_contains($r['body'], 'href="/resultados"') && str_contains($r['body'], 'href="/informes"') && !str_contains($r['body'], 'href="/pipeline"') && !str_contains($r['body'], 'href="/tareas"') && !str_contains($r['body'], 'href="/leads') && !str_contains($r['body'], 'href="/config"') && !str_contains($r['body'], 'href="/actividad"') && !str_contains($r['body'], 'data-search') && !str_contains($r['body'], 'data-notes'), 'lector: la barra lateral trae solo Resultados e Informes (sin Pipeline, Tareas, Leads, buscador ni campana)');
-    $crumbs = ['/pipeline' => 'Tablero', '/tareas' => 'Tareas', '/actividad' => 'Actividad', '/config?tab=copias' => 'Copias de seguridad', '/config?tab=alertas' => 'Alertas', '/reportes' => 'Últimos 30 días', '/informes' => 'Informes', '/comunicaciones' => 'Plantillas', '/config?tab=entrega' => 'Entrega a NorthStar', '/config?tab=usuarios' => 'Usuarios', '/prospectos' => 'Prospectos', '/referidos' => 'Referidos', '/vacantes' => 'Vacantes', '/config?tab=prospectos' => 'Prospectos'];
+    $crumbs = ['/pipeline' => 'Tablero', '/tareas' => 'Tareas', '/actividad' => 'Actividad', '/config?tab=copias' => 'Copias de seguridad', '/config?tab=alertas' => 'Alertas', '/reportes' => 'Últimos 30 días', '/informes' => 'Informes mensuales', '/comunicaciones' => 'Plantillas', '/config?tab=entrega' => 'Entrega a NorthStar', '/config?tab=usuarios' => 'Usuarios', '/prospectos' => 'Prospectos', '/vacantes' => 'Vacantes', '/config?tab=prospectos' => 'Prospectos'];   // /referidos no: con el módulo apagado no tiene ítem en la barra (fase AU)
     foreach ($crumbs as $route => $last) {
         $r = $s->get($route);
         T::ok(preg_match('#<li aria-current="page">' . preg_quote($last, '#') . '</li>#', $r['body']) === 1 && str_contains($r['body'], '<title>'), "migas de {$route}: termina en «{$last}»");
@@ -71,7 +75,7 @@ return static function (array $ctx): void {
     Db::pdo()->exec('DELETE FROM lead_events');
     Db::pdo()->exec('DELETE FROM tasks');
     Db::pdo()->exec('DELETE FROM leads');
-    foreach (['/informes' => 'Todavía no hay informes', '/comunicaciones/inscripciones' => 'Nadie está inscrito', '/comunicaciones/envios' => 'Aún no se ha enviado ningún correo', '/config?tab=entrega' => 'Aún no se ha presentado ningún lead', '/resultados' => 'Aún no hay leads en este rango', '/' => 'Aún no hay', '/leads' => 'empty', '/pipeline' => 'empty', '/tareas' => 'empty', '/actividad?q=zzzz-nada' => 'Nada coincide', '/config?tab=copias' => 'Aún no hay copias', '/prospectos' => 'Todavía no hay prospectos', '/referidos' => 'Todavía no hay códigos de referido', '/vacantes' => 'Todavía no hay vacantes'] as $route => $needle) {
+    foreach (['/informes' => 'Todavía no hay informes', '/comunicaciones/inscripciones' => 'Nadie está inscrito', '/comunicaciones/envios' => 'Aún no se ha enviado ningún correo', '/config?tab=entrega' => 'Aún no se ha presentado ningún lead', '/resultados' => 'Aún no hay leads en este rango', '/' => 'Aún no hay', '/leads' => 'empty', '/pipeline' => 'empty', '/tareas' => 'empty', '/actividad?q=zzzz-nada' => 'Nada coincide', '/config?tab=copias' => 'Aún no hay copias', '/prospectos' => 'Todavía no hay prospectos', '/referidos' => 'El programa de referidos está apagado', '/vacantes' => 'Todavía no hay vacantes'] as $route => $needle) {
         $r = $s->get($route);
         T::ok($r['status'] === 200 && str_contains($r['body'], $needle) && !str_contains($r['body'], 'Warning') && !str_contains($r['body'], 'Fatal error'), "estado vacio de {$route}: 200 con su aviso y sin errores de PHP");
     }

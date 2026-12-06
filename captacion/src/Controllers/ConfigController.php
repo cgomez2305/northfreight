@@ -84,6 +84,10 @@ final class ConfigController extends Responder
             'users/activate'      => self::usersAction($user, 'activate'),
             'prospects/save'      => self::prospectsSave($user),
             'prospects/window'    => self::prospectsWindow($user),
+            'prospects/calls'     => self::prospectsCalls($user),   // fase AU
+            'prospects/script'    => self::prospectsScript($user),
+            'prospects/automail'  => self::prospectsAutomail($user, false),
+            'prospects/automailtest' => self::prospectsAutomail($user, true),
             'canales/meta'        => self::canalesSave($user, 'meta'),
             'canales/calcom'      => self::canalesSave($user, 'calcom'),
             'canales/twilio'      => self::canalesSave($user, 'twilio'),
@@ -166,6 +170,9 @@ final class ConfigController extends Responder
             'prospectos'    => [
                 'pc' => ProspectConfig::get(), 'pRun' => ProspectImport::state(), 'pComplete' => ProspectImport::completeUntil(), 'pCron' => Settings::get('cron.prospects'),
                 'pSocrata' => Integrations::last('socrata'), 'pToken' => (new \Captacion\Services\SocrataClient())->hasToken(), 'pForm' => null,
+                'pScript' => \Captacion\Services\ProspectScript::get(), 'pAuto' => array_map(static fn($k) => \Captacion\Services\ProspectAutoMail::settings($k), array_combine($ak = array_keys(\Captacion\Services\ProspectAutoMail::KINDS), $ak)),
+                'pAutoStats' => array_map(static fn($k) => \Captacion\Services\ProspectAutoMail::stats($now, $k), array_combine($ak, $ak)),
+                'pBlockers' => \Captacion\Services\ProspectMail::blockers(),
             ],
         };
         self::page('config', $user, 'config', [['Configuración', '/config'], [self::TABS[$tab], null]], $over + $vars, $status);
@@ -356,11 +363,12 @@ final class ConfigController extends Responder
     {
         $back = self::guardPost('prospectos');
         $in = [
-            'enabled' => isset($_POST['enabled']) ? '1' : '0', 'require_phone' => isset($_POST['require_phone']) ? '1' : '0', 'max_age_months' => $_POST['max_age_months'] ?? '', 'max_fleet' => $_POST['max_fleet'] ?? '',
+            'enabled' => isset($_POST['enabled']) ? '1' : '0', 'require_phone' => isset($_POST['require_phone']) ? '1' : '0', 'max_age_months' => $_POST['max_age_months'] ?? '', 'min_age_months' => $_POST['min_age_months'] ?? '0', 'max_fleet' => $_POST['max_fleet'] ?? '',
             'daily_cap' => $_POST['daily_cap'] ?? '', 'states' => is_array($_POST['states'] ?? null) ? array_slice($_POST['states'], 0, 60) : [], 'cargo' => is_array($_POST['cargo'] ?? null) ? array_slice($_POST['cargo'], 0, 10) : [],
+            'relist_months' => $_POST['relist_months'] ?? '0',
         ];
         $v = ProspectConfig::normalize($in);
-        if ($v['errors'] || count($v['clean']) < 7) {
+        if ($v['errors'] || count($v['clean']) < 9) {
             self::flash(false, $v['errors'] ? 'Revisa los campos marcados.' : 'Faltan datos del formulario.');
             self::index($user, ['errors' => $v['errors'], 'pForm' => $in], 422, 'prospectos');
         }
@@ -368,12 +376,50 @@ final class ConfigController extends Responder
         $after = $v['clean'] + $before;
         Settings::set('prospects.config', $after);
         $changed = ActivityLog::settingsChange((int) $user['id'], 'prospects', $before, $after);
-        $filters = ['max_age_months', 'states', 'max_fleet', 'require_phone', 'cargo'];
+        $filters = ['max_age_months', 'min_age_months', 'states', 'max_fleet', 'require_phone', 'cargo'];
         $widened = $changed && array_filter($filters, static fn($k) => $before[$k] !== $after[$k]);
         if ($widened) {
             ProspectImport::resetWindow();   // la proxima corrida vuelve a evaluar toda la ventana con los filtros nuevos
         }
         self::flash(true, !$changed ? 'No había cambios que guardar.' : 'Filtros guardados.' . ($widened ? ' La próxima corrida vuelve a revisar toda la ventana con los filtros nuevos.' : ''));
+        self::redirect($back);
+    }
+
+    /** Fase AU: meta diaria de llamadas y «Interesado» convierte en lead. */
+    private static function prospectsCalls(array $user): never
+    {
+        $back = self::guardPost('prospectos', true, '#pl-t');
+        $v = ProspectConfig::normalize(['daily_goal' => $_POST['daily_goal'] ?? '', 'auto_convert' => isset($_POST['auto_convert']) ? '1' : '0',
+            'max_attempts' => $_POST['max_attempts'] ?? '3', 'retry_spacing' => $_POST['retry_spacing'] ?? 'next_day']);
+        if ($v['errors']) {
+            self::flash(false, reset($v['errors']));
+            self::redirect($back);
+        }
+        $before = ProspectConfig::get();
+        $after = $v['clean'] + $before;
+        Settings::set('prospects.config', $after);
+        ActivityLog::settingsChange((int) $user['id'], 'prospects', $before, $after);
+        self::flash(true, 'Ajustes de las llamadas guardados.');
+        self::redirect($back);
+    }
+
+    private static function prospectsScript(array $user): never
+    {
+        $back = self::guardPost('prospectos', true, '#pg-t');
+        $in = isset($_POST['restore']) ? ['en' => '', 'es' => '', 'lang' => $_POST['lang'] ?? 'en'] : ['en' => $_POST['script_en'] ?? '', 'es' => $_POST['script_es'] ?? '', 'lang' => $_POST['lang'] ?? 'en'];
+        $r = \Captacion\Services\ProspectScript::save($in, (int) $user['id']);
+        self::flash($r['ok'], isset($_POST['restore']) && $r['ok'] ? 'Guion de fábrica restaurado.' : $r['msg']);
+        self::redirect($back);
+    }
+
+    private static function prospectsAutomail(array $user, bool $test): never
+    {
+        $kind = is_string($_POST['kind'] ?? null) && isset(\Captacion\Services\ProspectAutoMail::KINDS[$_POST['kind']]) ? $_POST['kind'] : 'missed';
+        $back = self::guardPost('prospectos', !$test, '#pa-' . $kind);
+        $r = $test ? \Captacion\Services\ProspectAutoMail::sendTest((string) $user['email'], (int) $user['id'], $kind)
+            : \Captacion\Services\ProspectAutoMail::save(['enabled' => isset($_POST['enabled']) ? '1' : '0', 'subject' => $_POST['subject'] ?? '', 'body' => $_POST['body'] ?? '',
+                'subject_es' => $_POST['subject_es'] ?? '', 'body_es' => $_POST['body_es'] ?? ''], (int) $user['id'], $kind);
+        self::flash($r['ok'], $r['msg']);
         self::redirect($back);
     }
 
@@ -392,7 +438,7 @@ final class ConfigController extends Responder
     {
         $name = is_string($_POST['name'] ?? null) ? $_POST['name'] : '';
         $back = self::guardPost('integraciones', false, '#int-' . preg_replace('/[^a-z]/', '', $name));
-        if (!in_array($name, ['telegram', 'fmcsa', 'smtp', 'socrata', 'meta', 'calcom', 'twilio', 'n8n'], true)) {
+        if (!in_array($name, ['telegram', 'fmcsa', 'smtp', 'socrata', 'meta', 'calcom', 'twilio', 'n8n', 'vonage'], true)) {
             self::notFound();
         }
         $key = 'u' . (int) $user['id'];

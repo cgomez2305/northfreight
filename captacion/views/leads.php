@@ -34,15 +34,19 @@ $isEmptyDb = $grandTotal === 0;
   </div>
   <div class="page-head__a">
   <?php if (!$isEmptyDb): ?>
-    <button class="btn btn--secondary filters-toggle" type="button" data-toggle="#filters" aria-expanded="<?= $nFilters > 0 ? 'true' : 'false' ?>" aria-controls="filters"><?= Ui::icon('filter') ?>Filtros<?= $nFilters > 0 ? ' <b class="badge">' . $e($nFilters) . '</b>' : '' ?></button>
-    <form method="post" action="/leads/export">
-      <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="scope" value="filters"><input type="hidden" name="qs" value="<?= $e(ltrim($qsAll(), '?')) ?>">
-      <button class="btn btn--secondary" type="submit"><span class="btn__t">Exportar CSV</span></button>
-    </form>
-  <?php endif; ?>
-    <?php if (!empty($isAdmin)): ?><a class="btn btn--secondary" href="/importar"><?= Ui::icon('inbox') ?>Importar CSV</a><?php endif; ?>
-  <?php if (!$isEmptyDb): ?>
+    <div class="dd" data-dd>
+      <button class="btn btn--secondary btn--more" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="lmore" aria-label="Más acciones"><?= Ui::icon('dots') ?></button>
+      <div class="dd__panel" id="lmore" hidden>
+        <form method="post" action="/leads/export">
+          <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="scope" value="filters"><input type="hidden" name="qs" value="<?= $e(ltrim($qsAll(), '?')) ?>">
+          <button class="dd__item" type="submit"><?= Ui::icon('download') ?>Exportar CSV<?= $nFilters + (isset($f['t']) ? 1 : 0) > 0 ? ' (lo filtrado)' : '' ?></button>
+        </form>
+        <?php if (!empty($isAdmin)): ?><a class="dd__item" href="/importar"><?= Ui::icon('upload') ?>Importar CSV</a><?php endif; ?>
+      </div>
+    </div>
     <button class="btn btn--primary" type="button" data-new-lead><span class="btn__t">Nuevo lead</span></button>
+  <?php else: ?>
+    <?php if (!empty($isAdmin)): ?><a class="btn btn--secondary" href="/importar"><?= Ui::icon('upload') ?>Importar CSV</a><?php endif; ?>
   <?php endif; ?>
   </div>
 </div>
@@ -53,15 +57,16 @@ $isEmptyDb = $grandTotal === 0;
   <h2 class="h2">Todavía no ha llegado ningún lead</h2>
   <p>Cuando llegue el primero, lo verás aquí con su puntuación, su temperatura y su etapa. Si es caliente, te avisamos por Telegram para que lo llames en minutos.</p>
   <ol class="steps">
-    <li><span class="steps__n">1</span><div><b>Formulario del sitio</b><p>Cada solicitud de <code>/careers/apply/</code> entra sola cuando <code>CAPTACION_ENABLED=1</code> está en el servidor.</p></div></li>
-    <li><span class="steps__n">2</span><div><b>API o automatizaciones</b><p><code>POST /api/lead.php</code> con el token interno: n8n, WhatsApp o una carga manual.</p></div></li>
-    <li><span class="steps__n">3</span><div><b>Importar lo acumulado</b><p><code>php captacion/bin/import-jsonl.php</code> reimporta los leads que el sitio guardó mientras el CRM estaba apagado.</p></div></li>
+    <li><span class="steps__n">1</span><div><b>Formulario de la web</b><p>Cada solicitud que llega por «Careers» en northstarfreightsolutions.us entra aquí sola, con su puntuación.</p></div></li>
+    <li><span class="steps__n">2</span><div><b>Prospectos que conviertes</b><p>Cuando un prospecto de FMCSA se interesa en la llamada, «Convertir en lead» lo trae aquí. <a href="/prospectos">Ir a prospectos</a></p></div></li>
+    <li><span class="steps__n">3</span><div><b>Integraciones o importación</b><p>Campañas de Meta, Cal.com o n8n (<a href="/config?tab=integraciones">Integraciones</a>), o una lista en CSV con «Importar CSV».</p></div></li>
   </ol>
 </section>
 <?php else: ?>
 
 <?php $screen = 'leads'; require __DIR__ . '/_viewbar.php'; ?>
 
+<div class="lrow">
 <nav class="ptabs" aria-label="Temperatura">
   <?php foreach ($tabs as $k => $label): $on = ($f['t'] ?? '') === $k; $n = $k === '' ? $counts['all'] : $counts[$k]; ?>
     <a class="ptab<?= $on ? ' is-on' : '' ?><?= $k !== '' ? ' ptab--' . ($k === 'disqualified' ? 'dq' : $k) : '' ?>" href="/leads<?= $e(Ui::qs(array_merge(array_diff_key($base, ['t' => 1]), $sortBase, $k !== '' ? ['t' => $k] : []))) ?>"<?= $on ? ' aria-current="page"' : '' ?>><?= $k !== '' ? '<i class="dot"></i>' : '' ?><?= $e($label) ?><span class="ptab__n"><?= $e(Fmt::num($n)) ?></span></a>
@@ -69,6 +74,7 @@ $isEmptyDb = $grandTotal === 0;
 </nav>
 
 <?php $fa = ['path' => '/leads', 'keep' => array_filter($sortBase, static fn($v) => $v !== null), 'temp' => false]; require __DIR__ . '/_lfilters.php'; ?>
+</div>
 
 <form method="post" action="/leads/bulk" class="card card--table" id="bulk" data-bulk>
   <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="back" value="/leads<?= $e($qsAll(['page' => $list['page'] > 1 ? $list['page'] : null])) ?>">

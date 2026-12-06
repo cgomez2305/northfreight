@@ -1,5 +1,5 @@
 <?php
-/** Fase AP: sección «What to ask before you sign» (owner) y párrafo «From the load board to the signed POD» (dry van). */
+/** Fase AY: sección «What to ask before you sign» (owner) y párrafo «From the load board to the signed POD» (dry van). */
 return [
     'What to ask before you sign with a dispatcher' => 'Qué preguntar antes de firmar con un dispatcher',
     'FREIGHT' => 'CARGA',

@@ -883,6 +883,7 @@ Hasta 3 acciones por impacto (0 a 100, medidor de 20 rayas). Reglas fijas; orden
 | `overdue` | tareas vencidas | 30 + 4·min(n,10) + 10 si la más antigua tiene más de 2 días | `/tareas?tab=overdue` |
 | `presented` | presentados a NorthStar sin respuesta | 25 + 5·min(n,5) | `/leads?hs=wait` |
 | `followups` | seguimientos de prospectos de hoy o vencidos | 25 + 3·min(n,8) | `/prospectos` |
+| `calls` | prospectos nuevos (nunca llamados) que se pueden llamar AHORA (en su horario local y con teléfono) | 22 + 2·min(⌊n/10⌋,10) | `/prospectos?tab=to_call&now=1` |
 | `no_task` | leads abiertos sin ninguna tarea | 20 + 2·min(n,10) | `/leads?nt=1&op=1` |
 | `referrals` | bonos de referidos por aprobar | 20 + 2·min(n,5) | `/referidos` |
 | `review` | leads en la cola de revisión de las reglas | 15 + 2·min(n,10) | `/leads?fl=review_queue` |
@@ -1015,3 +1016,247 @@ Corrección de los defectos de una revisión en tema oscuro (1440 y 390 px). Pru
 - **Config**: aviso provisional en un `<span>`, texto de Amazon Relay corregido (viene marcado), interruptores apagados con aro de 1 px y opacidad solo en el input, placeholders distinguibles con la edición bloqueada, casillas de n8n con alto automático, URL de webhook como campo de solo lectura, aviso del día 7 neutro en Correo. El webhook ya no guarda «Error interno: PDOException» sino un texto amable (el fallo de Twilio de la demo no se reproduce: `SmsInbound` funciona con la base actual; era un estado guardado).
 - **Otros**: icono en «Nueva tarea», «Volver a la lista» en una línea, nombre de plantilla primero en móvil, plantillas en orden natural (`Templates::all`), `lang="es"` en los 25 inputs de fecha, mes y hora, segmentados sin partir el texto, calendario sin ayuda de teclado en táctil, Vacantes con rejilla fija y punto de estado alineado, Referidos con rejilla fija, importar con selector de archivo estilizado (el texto «Choose File» lo pone el navegador), barra lateral que lleva lo activo a la vista y marca con un filete que hay más debajo, Dashboard: «Calificados» muestra el conteo (no el porcentaje) con menos de 5 leads.
 - **No reproducido o no hecho**: duplicado de `.pg` (solo hay una definición); la bola del interruptor sigue en `--surface` (con `--ink-3` sobre el riel `--field` no se vería).
+
+## 29. Usabilidad tras la reunión con el cliente (2026-11-25)
+
+Revisión de la grabación de la demostración del panel (24 min, portátil con pantalla de unos 1280×690 px). Lo que se vio y lo que se cambió:
+
+- **Prospectos ocupaba media pantalla antes de la lista** (la primera fila empezaba a 545 px: solo cabían 2 prospectos). Ahora: «Reglas de las llamadas en frío» es un botón con panel (se cierra con Esc o al hacer clic fuera), el estado de la búsqueda diaria va bajo el subtítulo, y búsqueda, **«Filtros»** (estado, flota y autoridad agrupados en un panel, como pidió el cliente: «encapsular todo y colocar solo un recuadro que diga filtros»), «Solo llamables ahora» (con su conteo) y «Por página» van en UNA barra. Elegir un filtro lo aplica al momento; los activos salen como chips que se quitan de uno en uno o todos; la URL ya no lleva parámetros vacíos. La primera fila empieza a ~350 px. Sin JS el panel de filtros se ve abierto con su botón «Aplicar».
+- **«Por página» no hacía nada en Prospectos** (el manejador solo existía dentro de la bandeja de leads): ahora recarga la lista.
+- **Siguiente intento**: atajos «Mañana», «En 3 días» y «En 1 semana» junto al selector de fecha (fecha de Nueva York, solo con JS).
+- **Barra lateral en pantallas bajas** (761 px o más de ancho y 820 px o menos de alto): filas de 30 px, «Estado del sistema» en una línea y pie más compacto. A 690 px de alto Prospectos se ve sin desplazar la barra.
+- **Dashboard sin leads = mucho ruido** (el cliente: «reducir el ruido visual»): mientras no haya NINGÚN lead, en lugar de gráficos y mapa de actividad vacíos sale una tarjeta que explica que aparecerán con el primer lead y lleva a Prospectos; «Hoy» y «Estado del sistema» se quedan. Nueva regla de «Siguiente mejor acción» `calls` (tabla de §24): antes decía «Todo al día» con 840 prospectos esperando llamada.
+- **Lenguaje**: la vista «Calientes pendientes» (al cliente le sonó a cualquier cosa menos a un cliente interesado) pasa a «Calientes por contactar». La pantalla de Leads vacía ya no enseña jerga técnica (`CAPTACION_ENABLED`, `POST /api/lead.php`, `import-jsonl`): explica de dónde llegan los leads (formulario de la web, prospectos convertidos, integraciones o CSV).
+- **SMS fuera de la vista**: el cliente no quiere SMS («bárralo»). Twilio desaparece de Integraciones y de Canales externos (y la casilla de SMS de n8n) mientras no exista `TWILIO_TOKEN` (`Webhook::visible()`); el endpoint sigue igual.
+
+Pruebas: `48_usabilidad_grabacion`. Lo que el cliente pidió y NO es de usabilidad (queda para decidir): correos en lote a prospectos segmentados por flota y estado, con seguimiento de aperturas; llamadas con IA (ElevenLabs); avisos por WhatsApp además de Telegram.
+
+## 30. Correos en lote a prospectos por segmentos (fase AQ, 2026-11-25)
+
+Pedido del cliente en la reunión del 2026-11-24 (correos distintos según el tamaño de la flota y saber si abrieron el correo). Pantalla `/prospectos/correos` (solo administradores; también desde Prospectos > «Correos en lote» y en la barra lateral «Correos a prospectos»). Servicio `Services\ProspectMail`, controlador `ProspectMailController`, vistas `views/pmail/`, hojas `comms.css` + `pmail.css`, `pmail.js`. Migración **018** (`prospect_campaigns`, `prospect_campaign_recipients`, `prospects_fmcsa.email_opt_out_at` y `last_emailed_at`).
+
+- **Campaña** = segmento (flota 1 / 2 a 5 / 6 o más, estado de EE. UU., antigüedad de la autoridad, estado del prospecto) + asunto y cuerpo propios (inglés). Dos textos de partida (`ProspectMail::STARTERS`: owner-operators y flotas de 6 o más) que solo afirman lo que NorthStar hace hoy. Variables: `{empresa}` `{ciudad}` `{estado}` `{flota}` `{whatsapp}` `{link_calculadora}`; una variable desconocida no se acepta.
+- **Borrador**: conteo de destinatarios en vivo (al cambiar el segmento) con el desglose de excluidos, vista previa con el primer prospecto del segmento y prueba al correo del administrador con «[PRUEBA]».
+- **Lanzar** exige: dirección física del remitente (Configuración > Correo), SMTP real, texto sin `[[…]]` ni variables sin resolver y una prueba enviada DESPUÉS de la última edición. Al lanzar se fija la lista de destinatarios (máx. 2.000 por campaña).
+- **Nunca se escribe a**: «No llamar más», «No interesado», convertidos en lead, quien se dio de baja (bandera o lista de supresión, también las bajas por borrado a petición), correos inválidos, direcciones repetidas (una por campaña) y quien (prospecto o DIRECCIÓN) recibió un correo de campaña en el periodo de espera (30 días por defecto). Justo antes de cada envío se vuelve a comprobar (si alguien dice «no interesado» después de lanzar, se omite).
+- **Envío** por la cola (`prospect_mail_tick`, sin crons nuevos) en lotes de 10 con tope propio por hora (30 por defecto, editable en la pantalla; no comparte el de las secuencias). Los omitidos no gastan el tope. 3 rechazos seguidos del SMTP pausan la campaña con el motivo; sin SMTP no se da nada por enviado. Pausar, reanudar y cancelar a mano.
+- **Cada correo** lleva pie con dirección física, motivo real («your company is listed as a motor carrier in the public FMCSA registry»), baja de un clic (`/u/{token}` con prefijo firmado `p.`, GET confirma y POST aplica, cabeceras `List-Unsubscribe` y `List-Unsubscribe-Post`) y un píxel de apertura `/o/{token}` (prefijo `o.`, GIF 1×1, sin caché). La baja marca al prospecto, lo añade a la lista de supresión con la razón `email_unsub` (no quita consentimientos a un lead que después se apunte en la web) y saca lo que tuviera en cola.
+- **Resultados**: progreso, enviados, abiertos (orientativo: Apple Mail precarga imágenes y otros clientes las bloquean), omitidos con motivo, fallidos con error, y lista de destinatarios por pestaña. En la ficha del prospecto, «Último correo en lote» (fecha, campaña, si lo abrió) o la baja.
+- **Entregabilidad**: el dominio tiene SPF (`include:_spf.mail.hostinger.com`), DKIM de Hostinger y DMARC `p=none` (comprobado el 2026-11-25). Con un buzón nuevo conviene empezar con pocos correos por hora y subir poco a poco; las respuestas llegan al buzón contact@.
+
+Pruebas: `49_correo_prospectos` (exclusiones, bloqueos, tope por hora, omitidos, pausa por rechazos, baja, aperturas, pantallas y páginas públicas). Pendiente de decisión del cliente: el texto final de cada campaña y la revisión legal del correo en frío (CAN-SPAM exige lo que ya se cumple: remitente veraz, asunto no engañoso, dirección física y baja que se respeta).
+
+## 31. Revisión de funcionalidad y ruido visual (fase AR, 2026-11-25)
+
+Pedido de Carlos: «que cada clic tenga un propósito, el menú bien óptimo, selects y calendarios con estilo propio y pantallas con menos ruido». Lo que cambió:
+
+- **Menú lateral** (de 15 accesos más la Bandeja a 10): fuera «Bandeja» (era la misma campana de arriba), «Pipeline» (es el modo Tablero de Leads; en el Tablero se marca Leads), «Correos a prospectos» (ahora pestaña «Correos en lote» dentro de Prospectos) e «Informes» (pestaña «Informes mensuales» dentro de Reportes; el lector conserva su menú de Resultados e Informes). Grupos: Principal, Vistas, Captación, Seguimiento, Administración. Barra inferior del móvil: Inicio, Leads, Prospectos, Tareas, Menú. Pestañas de sección: partial `views/_stabs.php` (`.utabs`).
+- **Barra de filtros única** (Leads, Tabla, Calendario, Cronología, Actividad y Prospectos): la búsqueda a la vista y el resto en el panel «Filtros» (`[data-fpop]`, ahora común en `panel.js` y `panel.css`), que se aplica al elegir (el botón «Aplicar» solo queda sin JS, `data-apply`), cuenta los filtros activos y muestra chips para quitarlos de uno en uno. En Leads y Tabla la barra comparte fila con las pestañas de temperatura (`.lrow`, `filtros.css`). Los formularios con `data-fclean` no mandan parámetros vacíos. Antes eran 10 campos siempre abiertos con «Aplicar».
+- **Reportes**: el rango propio pasa al panel «Otras fechas» junto a los rangos rápidos (el botón muestra el rango elegido).
+- **Cabeceras con una sola acción principal**: en Leads y Tabla, «Exportar CSV» e «Importar CSV» van en el menú «Más» (···); densidad y columnas en un solo menú «Mostrar» (antes dos iconos sin texto y «Columnas»); «Guardar vista» solo aparece si hay filtros u orden que guardar (antes salía siempre por un fallo: `$sortQ` nunca estaba vacío). En Prospectos sobra «Correos en lote» (es pestaña) y en Correos sobra «Lista de llamadas».
+- **Clics con propósito**: el Responsable de la ficha se guarda al elegirlo (`form[data-autosubmit]`; «Asignar» solo sin JS); la tabla de plantillas pierde la columna «Editar» (el nombre ya abre la plantilla) y la clave técnica pasa a nota bajo el nombre (además ya no se corta a 1280 px).
+- **Selects con lista propia** (`ctl.css`, hoja DIFERIDA que pide `ctl.js`, fuera del presupuesto de 45 KB): `appearance: base-select` en Chrome/Edge 135+ (lista con el mismo radio, borde y sombra de los paneles, opción elegida con el acento y marca a la derecha, desplazamiento a partir de 340 px). Teclado, formularios y eventos `change` siguen siendo nativos. Safari y Firefox conservan el select cerrado propio con la lista del sistema.
+- **Calendario propio** (`ctl.js`): todo `input[type=date]` y `datetime-local` se muestra como un botón («mar 24 nov», «Elegir fecha») con panel de mes en español (semana L a D, hoy marcado con anillo, días fuera de `min`/`max` desactivados, «Hoy» y «Borrar»; con hora: lista de 15 en 15 minutos y «Listo»). Teclado: flechas por días, RePág/AvPág por meses (Mayús: años), Inicio/Fin de semana, Intro elige, Esc cierra y devuelve el foco; el foco no se escapa del panel. Vive en la capa superior (Popover API: también encima de los diálogos) y se recoloca arriba o pegado al borde si no cabe. El campo nativo queda invisible en el formulario y sigue siendo la fuente del valor (`required`, `min`, eventos; lo que otros scripts escriben en `.value`, como «En 3 días» de Prospectos o editar una tarea, actualiza el botón); un campo obligatorio vacío marca el botón en rojo con el mensaje del navegador. «Hoy» es el día de la zona de visualización del panel (el reloj de arriba). Sin JS o sin Popover API queda la fecha nativa. `data-native` en un input lo excluye.
+- **Menos ruido**: el contador de «Vencidas» de Tareas es texto rojo (antes una caja roja), los nombres de lead en las filas de tareas sin subrayado hasta pasar el ratón, y el registro de Actividad traduce las ~90 acciones que salían en inglés («Prospect campaign launch» → «Campaña lanzada», con detalle legible en lugar de JSON).
+- **Presupuesto de CSS**: para que el panel de filtros sea común sin pasar de 45.000 B en el dashboard se acortaron comentarios y sangrías de `panel.css`, `fonts.css`, `dashboard.css` y `viz.css`, y se quitaron tres copias de `.fchip`/`.chips` (views, actividad y prospectos).
+
+Pruebas: `50_fase_ar` (y ajustes en `17_pulido`, `30_ux_q5a`, `38_resultados_q6i` y `48_usabilidad_grabacion`). Probado solo en Chromium 157: la lista propia de los selects no existe en Safari ni Firefox (allí se ve la del sistema) y el calendario no se ha probado con lector de pantalla real.
+
+## 32. Dirección postal por defecto y lógica de los filtros de Prospectos (fase AS, 2026-11-25)
+
+- **Dirección postal por defecto** (Carlos: «pon la dirección postal por defecto en el CRM»): `Templates::DEFAULT_ADDRESS` = «NorthStar Freight Solutions LLC / 30 N Gould St, Ste N / Sheridan, WY 82801» (la del sitio, `ADDRESS` en `app/config.php`; es la de un agente registrado). `Templates::address()` y `Sequences::mailSettings()` la usan mientras Configuración > Correo no tenga otra escrita; si se borra, vuelve la de por defecto (un correo comercial nunca sale sin dirección). Con esto dejan de bloquearse las secuencias y las campañas a prospectos por «falta la dirección» (siguen exigiendo SMTP, el interruptor de secuencias y la prueba de cada campaña). Sin migración. `MAIL_DEFAULT_ADDRESS=-` en el `.env` la desactiva (lo usa el runner de pruebas).
+- **«Lista de hoy» de Prospectos** (fallo de lógica): solo traía «Por llamar» y los reintentos «Sin respuesta»; los «Conversó» e «Interesado» con fecha de seguimiento NUNCA entraban en la lista (solo los contaba la campana «Seguimientos de hoy»), así que las devoluciones de llamada prometidas se perdían. Ahora entran los seguimientos que tocan hoy (día ET, el mismo corte que la campana), primero los que tienen fecha (por hora) y después los nunca llamados; los ya convertidos en lead no entran.
+- **Filtro de estado**: solo los estados que tienen prospectos, con su conteo («TX · Texas (34)»), en lugar de los 51.
+- **«Solo con correo»** (`ph=mail`): el filtro existía en el código pero solo por URL, sin control ni chip (un filtro invisible). Ahora está en el panel «Filtros», con chip y en el contador del botón. Sirve para preparar los correos en lote.
+- **«Quitar filtros» y «Quitar todos» no hacían nada en Prospectos** (corregido después de la fase AT): usaban el enlace de las pestañas, que conserva los filtros. Ahora solo conservan la pestaña, «Por página» y «Solo llamables ahora».
+
+Prueba: `51_fase_as`.
+
+## 33. Barra lateral minimalista y captación saliente completa (fase AT, 2026-11-25)
+
+Pedido de Carlos: «empieza por todas las de captación saliente y operación; no me gusta la barra de desplazamiento de la barra lateral: más práctica, accesible y minimalista».
+
+**Barra lateral**
+- Sin barra de desplazamiento a la vista (`scrollbar-width: none`); si no cabe, un filete arriba o abajo avisa de que hay más (`has-less`/`has-more` en `panel.js`). A 1280×720 cabe entera.
+- Sin títulos de grupo: las secciones se separan con filetes (`.side__sep`). «Vistas» se pliega con un botón (`aria-expanded`, se recuerda en `localStorage`; si la vista activa está dentro, se queda abierta).
+- «Contraer» pasa a un botón de icono junto al logo (solo ≥1100 px); el logo pierde el selector de espacio de trabajo que no hacía nada.
+- La tarjeta «Estado del sistema» desaparece: es un punto ámbar en el avatar cuando hay avisos y una opción con su estado en el menú de la cuenta.
+- Menú de la cuenta con ancho fijo de 280 px (antes heredaba el de la barra y cortaba «Auto» y partía los textos), en tres bloques (quién eres y el tema · sistema y atajos · salir) y con los iconos y el punto de estado en la misma columna.
+- Nombres accesibles para buscador y cuenta también en el riel (antes el texto oculto dejaba los botones sin nombre).
+- El modo riel (tablet 761 a 1099 px y barra contraída) es UNA regla con container query (`@container side (max-width:100px)`) en lugar de dos copias: `panel.css` pasa de 30,5 a 28,7 KB.
+
+**Correos en lote a prospectos** (migración `019_campanas_seguimiento.sql`)
+- **Segundo correo** opcional a los 3, 5, 7 o 10 días con asunto y texto propios (hay uno de partida), solo a quien no abrió, no hizo clic ni respondió; comparte el tope por hora; la prueba manda los dos. La campaña sigue «Enviando» mientras esperan los segundos correos y termina al salir el último.
+- **Clics**: `{link_calculadora}` y la variable nueva `{link_web}` pasan por `/r/{token}` (destinatario y destino firmados con HMAC; solo dos destinos fijos del sitio, nunca una URL de la petición; un token falso lleva a la página principal sin contar nada). Un clic cuenta también como apertura.
+- **Respuestas** (`Services/ProspectReplies` + `Services/Imap`, cliente IMAP propio sin la extensión de PHP): cada 10 minutos, si está encendido en «Ajustes de envío» (apagado por defecto), lee el buzón del remitente en SOLO LECTURA (`EXAMINE` y `BODY.PEEK` de From, Date y Subject; nunca `SELECT`, `STORE` ni mover). Si responde un destinatario: marca la respuesta, deja de enviarle el segundo correo y lo que tuviera en cola, sale el primero en la «Lista de hoy» con «Respondió al correo» hasta que se le llame, y avisa la campana. Ignora respuestas automáticas y rebotes. Credenciales: `IMAP_HOST`, `IMAP_PORT`, `IMAP_USER`, `IMAP_PASS`, `IMAP_SECURE` en `.env` o `config/mail.env`; sin ellas usa las del SMTP (en Hostinger, `imap.hostinger.com:993`).
+- Lista y ficha de la campaña con clics, respuestas y segundos correos; pestañas de destinatarios sin las vacías.
+
+**Prospectos**
+- «No interesado» vuelve a «Por llamar» pasados 3, 6 o 12 meses (Configuración > Prospectos; «Nunca» por defecto). Lo hace el cron horario de FMCSA. «No llamar más», teléfonos en la lista de no llamar y convertidos, nunca.
+- La columna de intentos dice «Llamado hace …» en lugar de «Sin llamar» para quien ya conversó.
+
+**Métricas**: sección «Captación saliente» en `/reportes` (`Services/ProspectReport`): llamadas, contestadas, interesados, convertidos, correos, respuestas, clics y bajas; desglose por flota, antigüedad de la autoridad y estado; campañas del rango. El resumen diario añade las llamadas y correos de ayer, la lista de hoy y las respuestas pendientes. `/resultados` (NorthStar) muestra los totales, sin nombres ni enlaces internos.
+
+**Calendario móvil**: en el mes, la agenda del día va bajo la cuadrícula (tocar un día la cambia sin recargar; sin JS, el día elegido) y una tarea se mueve con el dedo manteniéndola pulsada 0,35 s y arrastrándola a otro día (el desplazamiento normal sigue funcionando).
+
+Prueba: `52_fase_at` (con un servidor IMAP falso, `tests/lib/imap_mock.php`). Sin probar en un buzón real: el primer encendido conviene hacerlo mirando «Última lectura» en Ajustes de envío. El arrastre táctil solo se probó por código (Playwright no simula mantener pulsado y arrastrar).
+
+### 33.1 Diseño de los correos (fase AT)
+
+Carlos: «que las plantillas de correo se vean limpias y la información se lea lo mejor posible». Todos los correos a leads y prospectos (secuencias, recordatorios de cita, envíos desde la ficha y campañas en lote) usan `Services/EmailLayout`:
+- una columna de 600 px con tablas y estilos en línea; arriba, en una franja navy, el logo REAL de la web (isotipo + NORTHSTAR + FREIGHT SOLUTIONS capturado del encabezado del sitio a 3×, PNG en `assets/img/email/logo-white.png` del sitio, porque Gmail y Outlook no muestran SVG; con imágenes bloqueadas se lee el texto alternativo en blanco; `logo-dark.png` es la variante para fondo claro); es la única imagen del correo; fuente del sistema a 16 px con interlineado 1,65;
+- una línea que solo lleva un enlace de la plantilla (`{link_calculadora}`, `{link_web}`, `{link_referido}`, `{cita_enlace}`, también «Link: …» o «…tu enlace: …» al final de la línea) se convierte en un botón con un texto que dice qué hace («Join the call», «Abrir la calculadora de rate per mile»…); el enlace de referido muestra además la URL debajo para copiarla;
+- la fecha de la cita (`{cita_fecha}` sola en su párrafo) va en un recuadro destacado; las líneas con «- » forman una lista; `**texto**` pone negrita; las URL sueltas y el WhatsApp son enlaces;
+- la firma «NorthStar Freight Solutions» en negrita; texto de vista previa oculto con la primera frase útil (no el saludo);
+- el pie legal (empresa, dirección en una línea, motivo y baja de un clic) va fuera de la tarjeta, pequeño y en gris.
+El texto plano de cada correo no cambia. La ficha que se entrega a NorthStar (`HandoffCard::html`) usa el mismo lenguaje visual, sin mayúsculas forzadas, con las etiquetas de puntuación con tildes y las preferencias legibles («Texto», «Cualquier hora» en lugar de «text», «any»).
+
+## 34. Referidos apagados y prospección en frío al máximo (fase AU, 2026-11-25)
+
+Carlos: «al momento desactiva el módulo de referidos, y enfoquémonos en optimizar al máximo el manejo de los prospectos». Riesgos, reglas y práctica del sector en `docs/prospeccion-en-frio.md`.
+
+**Referidos (interruptor `modules.referrals`, APAGADO por defecto; `Referrals::enabled()`):** fuera del menú y de la paleta, los `?ref=` del sitio se ignoran (sin enlace ni puntos), no se inscribe a nadie en A12, no hay bonos ni avisos. Los datos se conservan; `/referidos` explica el estado y permite activarlo o desactivarlo (`POST /referidos/module`). Configuración > Canales lo enlaza.
+
+**Llamadas (`/prospectos`):**
+- **Prioridad** (`Prospects::prioritySql`/`priorityInfo`): respondió a un correo y no se le llamó +50, abrió un enlace después de la última llamada +30, rellamada pedida que ya llegó +25, seguimiento de «Conversó» o «Interesado» que toca +20, flota 1 a 5 +12 (6 a 10 +8), autoridad ≤30 días +15 (≤90 +10, ≤180 +5), carga general +10, con correo +3, −4 por intento. Orden de las pestañas por llamar: llamables ahora, prioridad, autoridad más reciente. Cada fila dice por qué (y «Prioridad alta» desde 45).
+- **Resultados nuevos:** «Dejé mensaje» (`voicemail`, cuenta como intento) y «Número equivocado» (`wrong_number`, cierra sin «no llamar»; se reabre a mano).
+- **Rellamada con hora** (`next_time`): hora LOCAL del prospecto (zona principal del estado), validada contra 8 a. m. a 9 p. m. y que sea futura; `callback_exact = 1`. Sin hora sigue 9:00 a. m. ET.
+- **Datos de la llamada** (`qual`, JSON con lista blanca: contacto, correo dado por teléfono, equipo, cuenta de Relay, si tiene dispatcher, mejor horario). Al convertir pasan al lead (nombre, correo, `equipment_types` con `amazon-relay` si tiene cuenta, `best_time`) con una nota que resume lo anotado y la última nota.
+- **«Interesado» convierte en lead** en el mismo clic (`prospects.config.auto_convert`, por defecto sí).
+- **Guion** (`ProspectScript`, ajuste `prospects.script` {en, es, lang}): editable en Configuración > Prospectos, variables `{empresa} {ciudad} {estado} {flota} {mc} {agente} {whatsapp} {web}`; el de fábrica dice que no se llama de FMCSA, da precios como estimación y manda a «No llamar más» a quien lo pida.
+- **Meta diaria** (`daily_goal`, 40 por defecto, 0 = sin meta) y conteo del día (`Prospects::todayStats`).
+- **Modo llamada** (`/prospectos/llamar`): un prospecto a la vez, el siguiente llamable por prioridad (`Prospects::nextForCall`), guion abierto al lado, «Saltar» con `?skip=ids`.
+- **Reglas en pantalla** reescritas: solo a mano, sin voces grabadas ni IA ni SMS, presentarse, no decir que se llama de FMCSA/DOT/Amazon, no grabar sin permiso, celulares personales como pendiente de abogado.
+
+**Correo automático tras no contestar** (`ProspectAutoMail`, ajuste `prospects.automail`, APAGADO por defecto; tabla `prospect_auto_mails`; job `prospect_auto_mail`): al registrar «Sin respuesta» o «Dejé mensaje» con correo, uno por prospecto, 10 minutos después; omite si en ese rato cambia el resultado, «No llamar más», «No interesado», convertido, baja, supresión o periodo de espera; comparte el tope por hora de los correos en lote (`ProspectMail::sentLastHour` cuenta los dos); no se enciende sin dirección física y SMTP; prueba al correo del administrador.
+
+**Más fuentes** (`ProspectSources`): «Añadir por USDOT» (censo + última concesión de Socrata, `source = manual`, origen en el historial) e «Importar CSV» (encabezados reconocidos: usdot/dot/dot_number, mc, name/company, dba, phone, email, state, city, fleet/power_units, authority_date; hasta 2.000 filas y 2 MB; `source = csv`). Ambos rechazan USDOT repetidos o que ya son lead y teléfonos de «No llamar más», borrados a petición o ya listados.
+
+Migración `020_prospeccion.sql` (`qual`, `callback_exact`, `prospect_auto_mails`). Prueba `53_fase_au` (77 comprobaciones); `24_referrals_jobs` enciende el módulo al empezar. NO se hizo, a propósito: marcador automático, llamadas con IA, SMS y WhatsApp en frío (necesitan consentimiento previo por escrito y abogado).
+
+## 35. Llamadas a prospectos desde el navegador con Vonage (fase AV, 2026-11-25)
+
+Carlos: «podemos conectarnos por API a Vonage para manejar las llamadas»; eligió que los agentes (en Venezuela) hablen **desde el navegador** y que se construya **apagado** hasta tener la cuenta. Pasos para conectarlo en `docs/setup-guide.md` §7.
+
+**Por qué:** el botón «Llamar» abría el teléfono del agente, así que el prospecto veía un número extranjero (parece spam y es caro). Con Vonage siempre ve el número de EE. UU. de NorthStar, y cada llamada queda registrada sola.
+
+**Cómo funciona** (`Services\Vonage`, `Controllers\VonageController`, migración `021_vonage.sql`, tabla `prospect_voice_calls`):
+1. «Llamar con Vonage» (en la fila y en el Modo llamada; solo si está configurado y el prospecto se puede llamar ya). `POST /ajax/vonage/start` (admin + CSRF, 60 por hora por agente) vuelve a comprobar en el servidor horario permitido, «No llamar más», lista de no llamar y supresión, y que el teléfono sea de EE. UU.; crea la fila `requested` con un **ticket de un solo uso (5 min)**; da de alta una vez el usuario de Vonage del agente (`ns-agent-{id}`) y devuelve su JWT (RS256, ACL mínima de la documentación, 1 hora). Una llamada a la vez por agente.
+2. El navegador descarga el SDK SOLO al pulsar (`@vonage/client-sdk` **2.11.2** desde jsDelivr con **SRI**; la CSP de las pantallas de Prospectos admite jsDelivr, `*.nexmo.com` y `*.vonage.com`, y `Permissions-Policy` el micrófono propio; el resto del panel no cambia), abre sesión y hace `serverCall({ticket})`.
+3. Webhook **answer** (`/api/webhooks/vonage-answer.php`, firmado): vuelve a comprobar todo y responde el NCCO `connect` al teléfono del prospecto desde `VONAGE_NUMBER` (45 s de timbre, tope de 30 min). El número sale del ticket, nunca del navegador. Ticket vencido, repetido o de otro agente: un aviso hablado al agente y no se llama a nadie.
+4. Webhook de **eventos** (`/api/webhooks/vonage-event.php`, firmado): sonando, contestó, duración, precio, quién colgó, sin respuesta, ocupado, fallo; nunca retrocede un estado final; si el agente cuelga antes de que contesten, la llamada queda cancelada.
+5. Al colgar, la pantalla muestra «Terminada · contestó · N min» y **sugiere** el resultado («Conversó» o «Sin respuesta»); el agente lo confirma con los botones de siempre. Silenciar, colgar y cronómetro. La meta del día muestra llamadas por Vonage y minutos hablados.
+
+**Firma de los webhooks:** `Authorization: Bearer <JWT HS256>` con `VONAGE_SIGNATURE_SECRET`, `iat` de menos de 10 min y `payload_hash` = SHA-256 del cuerpo; método, configurado (503), límite por IP y tamaño antes que nada. **Integraciones:** tarjeta «Vonage» con las URL y «Probar» (GET firmado a la API de usuarios).
+
+**Variables:** `VONAGE_APPLICATION_ID`, `VONAGE_PRIVATE_KEY` (archivo en `config/`, excluido de git), `VONAGE_NUMBER`, `VONAGE_SIGNATURE_SECRET`; opcionales `VONAGE_RING_SECONDS`, `VONAGE_MAX_CALL_SECONDS`, `VONAGE_API_BASE` (pruebas).
+
+**Supuestos a confirmar con la cuenta real:** la API de usuarios (`POST /v1/users`, 409 si ya existe) y que el tramo al teléfono llega a los eventos con su propio `uuid` y el mismo `conversation_uuid` (así se distingue del tramo del navegador). Lo demás sale de la documentación de Vonage leída el 2026-11-25. Probado con una API simulada (prueba `54_vonage`, 50 comprobaciones) y en la demo local: el SDK carga con su SRI bajo la CSP y, con credenciales falsas, Vonage responde 401 y el panel lo explica. **Sin probar:** una llamada real, audio y calidad desde Venezuela, Safari/Firefox.
+
+**NO se hizo, a propósito:** marcador automático o predictivo, detección de contestador (`machineDetection`/`advancedMachineDetection`), mensajes grabados en el buzón, voces de IA y grabación (necesitan consentimiento previo por escrito o aviso a las dos partes; ver `docs/prospeccion-en-frio.md`).
+
+## 36. Más leads desde la prospección (fase AW, 2026-11-25)
+
+Carlos: «realiza todo lo que consideres que nos ayudará a captar más leads con el CRM, cuidando los más altos estándares de calidad». Se aplicó la estrategia de `docs/prospeccion-en-frio.md` §5 (fase AW): diferenciarse con el español y con Amazon Relay para MC nuevos, llamar en el momento justo y repartir los intentos, acompañar las llamadas con correos y medir qué funciona. Todo lo nuevo que envía algo viene **apagado**.
+
+**Búsqueda diaria por rango de antigüedad** (`prospects.config.min_age_months`, 0 a 23, por defecto 0 = como antes): con 3 y 24 meses entran carriers que ya pasaron sus primeros meses solos (reciben menos llamadas de otros dispatchers). La consulta a Socrata añade `status_change_date<='hasta'` (`ProspectImport::grantsParams(..., $until)`), la corrida guarda `until` y la marca de ventana completa queda en esa fecha (no en hoy), así que al día siguiente solo se revisan las autoridades que acaban de cumplir la antigüedad mínima. Cambiar el rango revisa de nuevo toda la ventana.
+
+**Idioma preferido** (columna `prospects_fmcsa.lang`: `en`, `es` o vacío): se anota en «Datos de la llamada» (`q[lang]`; un registro sin ese formulario no lo toca). El guion de ese prospecto se abre en su idioma, la fila muestra «ES», los correos automáticos salen en su idioma y, al convertirlo, el lead queda con `language` = `es`. El guion de fábrica pregunta «Do you prefer English or Spanish?» (nunca se adivina por el apellido) y explica a los MC nuevos que muchos brókers piden meses de autoridad.
+
+**Intentos y espaciado** (Configuración > Prospectos > Llamadas): `max_attempts` de 3 a 6 (por defecto 3, `Prospects::maxAttempts()`) y `retry_spacing` (`Prospects::SPACING`): al siguiente día hábil (por defecto, como antes), a los 2, 3 y 5 días hábiles (recomendado) o a los 3, 5 y 7 (`Prospects::retryAt`, 9:00 a. m. ET, sin fines de semana). Una hora pedida por el prospecto siempre manda.
+
+**Cadencia de correos automáticos** (`ProspectAutoMail::KINDS`, cada uno APAGADO por defecto, con versión en inglés y en español; columna `prospect_auto_mails.kind`, uno de cada tipo por prospecto):
+- `intro` (ajuste `prospects.automail_intro`): presentación al entrar en la lista por la búsqueda diaria o «Añadir por USDOT» (los CSV no: listas de origen desconocido dañan la reputación del dominio). Sale en horario laboral de Nueva York (`sendWindow`: lunes a viernes, 9:00 a 17:00); se omite si ya se habló con él.
+- `missed` (`prospects.automail`, el de la fase AU): tras «Sin respuesta» o «Dejé mensaje», 10 minutos después.
+- `breakup` (`prospects.automail_breakup`): cuando se agotan los intentos (no con «Número equivocado»), 2 días después y en horario laboral; se omite si se reabrió.
+Entre dos correos de la cadencia pasan al menos 2 días (`MIN_GAP`: si toca antes, se aplaza). El periodo de espera de las campañas sigue mandando (si el último correo fue de una campaña reciente, se omite) y las campañas siguen respetando `last_emailed_at`, que también marcan estos correos. Mismo tope por hora, baja de un clic, dirección física y SMTP obligatorios. La prueba manda las dos versiones al administrador. La ficha del prospecto muestra el estado de cada correo de la cadencia.
+
+**Campañas en español** (`prospect_campaigns.lang`): idioma del correo (pie, motivo y variables: «1 camión», «tu empresa») y segmento «Idioma que prefieren» (`segment.lg`: cualquiera, «Prefieren español» = `lang = 'es'`, «No prefieren español» = el resto). Textos de partida nuevos: «MC nuevos (3 meses o menos)» (inglés) y «En español: owner-operators» y «En español: flotas». Los correos en español tutean, como el sitio y el pie de baja.
+
+**Reportes > Captación saliente:** desgloses por idioma y por origen (FMCSA, a mano, CSV) y «A qué hora contestan» (`ProspectReport::hours`): llamadas por franja de hora LOCAL del prospecto (zona principal de su estado), tasa de contestadas y la mejor franja entre las que tienen al menos 10 llamadas.
+
+Migración `022_captacion_aw.sql` (`prospects_fmcsa.lang`, `prospect_campaigns.lang`, `prospect_auto_mails.kind` con clave única por prospecto y tipo). Prueba `55_fase_aw` (60 comprobaciones); `49` y `53` ajustadas al segmento con idioma y al nuevo nombre de la tarjeta. Sin crons ni variables nuevas.
+
+**Decisiones tomadas sin consultar:** los valores por defecto no cambian el comportamiento actual (antigüedad mínima 0, 3 intentos, siguiente día hábil, correos apagados); el espaciado «2, 3 y 5 días» se marca como recomendado pero no se activa solo. **NO se hizo, a propósito:** extraer datos de Facebook, LinkedIn, DAT o Truckstop (va contra sus condiciones de uso y pone en riesgo la cuenta de DAT que NorthStar usa), y enviar la presentación a listas CSV.
+
+## 37. Nuevo lenguaje visual «Rumbo NorthStar» (fase AX, 2026-11-25)
+
+Carlos: «me preocupa mucho todo el UI del CRM, lo veo demasiado pobre, mal espaciado, tamaños, textos montados desbordados… que sea muy propia, algo único y moderno». Eligió la dirección **Rumbo NorthStar** entre tres propuestas. Sustituye la paleta cálida de R1/R2 (el resto de reglas de R2 sigue: sin degradados, sin glassmorphism, sin mayúsculas forzadas, un primario por vista).
+
+**Identidad:**
+- **Riel navy de marca** (`--rail` `#0A1B2E` y sus pares `--rail-2`, `--rail-on`, `--rail-line`, `--rail-ink*`, `--rail-acc` `#5ED2EE`), igual en claro y oscuro, con el isotipo blanco.
+- **La estrella de NorthStar** (`--star`, máscara SVG de 4 puntas) marca el apartado activo, en cian sobre el navy.
+- **Hoja de trabajo flotante:** en escritorio, `.col` es una hoja con radio `--r-sheet` 18 px, separada `--inset` 10 px del riel. Tiene desplazamiento propio y la barra superior queda fija dentro de ella. En móvil todo sigue como antes (ventana que se desplaza y cajón navy).
+- **Neutros fríos que combinan con el navy:**
+  - Claro: `--bg` `#F5F6F8`, `--sunk` `#EEF1F4`, `--line` `#E2E7EC`, `--ink` `#0D1B2A`, `--ink-3` `#56636F`.
+  - Oscuro: `--bg` `#0E141B`, `--surface` `#141B23`.
+  - Un solo acento cian, como antes.
+- **Pestañas de filtro activas en navy relleno** (`--pop`).
+
+**Escala única:**
+- Botones de 38 px (32 los `--sm`; 44 en táctil) y campos de 38 px.
+- Radios de control de 10 px; tarjetas de 14 px con relleno 18/22 y pie sobre `--bg`.
+- Títulos de tarjeta de 15/600 (`--fs-title`) y H1 hasta 32 px.
+- Contenido con 32/36 px de margen y 24 px entre bloques.
+- Cabecera de tabla en banda `--bg` y filas de 52 px.
+- Los controles segmentados quedan en dos alturas: 32 normal y 30 pequeño.
+
+**Contrastes medidos (WCAG):**
+
+| Pares | Claro | Oscuro |
+|---|---|---|
+| `--ink` sobre surface / bg | 17,4 / 16,1 | 15,4 / 16,5 |
+| `--ink-2` sobre surface | 9,8 | 10,7 |
+| `--ink-3` sobre surface / bg / sunk | 6,2 / 5,7 / 5,4 | 6,6 / 7,0 / 6,1 |
+| `--accent-ink` sobre surface / bg / tinte | 5,7 / 5,3 / 5,0 | 9,4 / 10,0 / 8,1 |
+| `--field` (componente) sobre surface / bg | 3,5 / 3,2 | 4,1 / 4,3 |
+| Pestaña activa (`--pop-ink` / `--pop-ink-2` sobre `--pop`) | 15,5 / 9,5 | 11,6 / 8,0 |
+
+En el riel, `--rail-ink` / `--rail-ink-2` / `--rail-ink-3` dan 15,4 / 9,5 / 5,8, y 5,0 sobre el hover. El cian da 9,9 sobre el navy y 7,3 sobre el activo. El navy sobre el contador cian da 9,9. Blanco sobre el primario: 5,7.
+
+**Correcciones de la auditoría:** 36 pantallas × 4 tamaños más el tema oscuro, con mediciones de desborde, solape, tamaños y contraste.
+- **Barra superior:** ya no se aplasta en páginas largas (`.top{flex:none}`).
+- **Esquinas de la hoja:** sin artefactos (`clip-path` + `isolation`).
+- **Prospectos:**
+  - El estado no se monta sobre el transportista.
+  - «Próximo: …» no se sale de su columna.
+  - Fechas en español («22 nov»).
+- **Tablas anchas:** Tabla, Reportes y campañas muestran una sombra en el borde con columnas ocultas (`panel.js` pone `x-r`/`x-l` en el contenedor; la regla vive en `ctl.css`). Son alcanzables con el teclado (`tabindex`, `aria-label`).
+- **Reportes:**
+  - Las tablas de media anchura caben (relleno ajustado, cabeceras en dos líneas).
+  - El eje X tiene columnas `minmax(0,1fr)` y oculta etiquetas por container query según el ancho.
+  - Lista de definición válida.
+- **Dashboard:**
+  - Las etiquetas de mes del mapa de actividad nunca quedan a menos de 3 columnas (antes se montaban).
+  - Las fuentes ya no se cortan.
+  - `text-wrap: pretty` evita palabras sueltas en párrafos.
+- **Configuración:**
+  - «Edición bloqueada» deja los campos debajo hasta 1500 px.
+  - Las pestañas se reparten en filas por debajo de 1280 px en lugar de cortarse.
+  - Integraciones con filas clave/valor en rejilla y «Probar» al pie.
+- **Pipeline:**
+  - Las pestañas A/B y los filtros van en una sola fila; el tablero empieza antes.
+  - En móvil, los selects ocupan todo el ancho.
+- **Ficha del lead:** el último dato ya no queda huérfano a media anchura, y las URL no se parten a mitad de palabra.
+- **Nueva campaña:**
+  - La leyenda ya no pisa el borde del grupo.
+  - Los textos de partida van como píldoras.
+  - Los bloques plegables llevan chevron.
+- **Otras pantallas:**
+  - Inscripciones: la cuarta tarjeta ocupa la fila.
+  - Vacantes: las acciones van alineadas.
+  - Tareas: abre en «Vencidas» si hoy no hay nada y sí hay vencidas.
+  - Estados vacíos con más aire.
+  - Contadores del riel plegado sin tapar el icono.
+  - Objetivos táctiles de 44 px en más controles.
+- **Presupuesto de CSS:** los menús desplegables, el velo del cajón móvil, la sombra de tablas y la impresión pasan a `ctl.css` (diferida, la pide `ctl.js` en todas las pantallas con sesión), para que la primera pantalla siga ≤ 45.000 B: dashboard 44.478, Reportes 44.080, Prospectos 43.834.
+
+**Pruebas:**
+- `36_css_classes`, `35`, `43`: cuentan `ctl.css` como hoja diferida.
+- `40_r2_estilo`: admite el aviso de columnas ocultas (`inset ±14px 0 12px -12px var(--scrim)`).
+- `46_revision_visual`: ficha de reportes a 460 px.
+
+**Verificación:**
+- axe-core (WCAG 2.1 AA) sin violaciones y sin desborde horizontal en 21 pantallas, en claro y oscuro a 1440 px y a 390 px.
+- Capturas revisadas a 1440, 1280, 1024 y 390.
+- Pendiente: Safari y Firefox (la máscara de la estrella y `text-wrap` degradan sin romper).

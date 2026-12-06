@@ -5,13 +5,29 @@
  var CSRF = (D.currentScript && D.currentScript.getAttribute('data-csrf')) || '';
  var mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
  $$('[data-mod]').forEach(function (k) { if (mac) k.textContent = '⌘'; });
- /* barra lateral: lleva el elemento activo a la vista y marca con un filete inferior que hay mas debajo (sin degradados) */
+ /* barra lateral (fase AT): sin barra de desplazamiento a la vista; un filete arriba o abajo avisa de que hay más (sin degradados). «Vistas» se pliega y se recuerda. */
  $$('.side__nav').forEach(function (nav) {
+ var views = $('[data-side-views]', nav);
+ if (views) {
+  var vb = $('.side__vh', views), vk = 'ns-side-views';
+  var setV = function (open, save) { views.classList.toggle('is-closed', !open); vb.setAttribute('aria-expanded', open ? 'true' : 'false'); if (save) { try { localStorage.setItem(vk, open ? '1' : '0'); } catch (e) {} } more(); };
+  var keep = '1'; try { keep = localStorage.getItem(vk) || '1'; } catch (e) {}
+  if (keep === '0' && !$('[aria-current="page"]', views)) setV(false, false);
+  vb.addEventListener('click', function () { setV(views.classList.contains('is-closed'), true); });
+ }
  var on = $('[aria-current="page"]', nav);
  if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
- function more() { nav.classList.toggle('has-more', nav.scrollHeight - nav.clientHeight - nav.scrollTop > 4); }
+ function more() { nav.classList.toggle('has-more', nav.scrollHeight - nav.clientHeight - nav.scrollTop > 4); nav.classList.toggle('has-less', nav.scrollTop > 4); }
  more(); nav.addEventListener('scroll', more, { passive: true }); window.addEventListener('resize', more);
  });
+ /* fase AX: tablas con desplazamiento horizontal: una sombra suave en el borde donde quedan columnas ocultas (clase en el contenedor padre) */
+ function edges(sc) {
+  var host = sc.parentElement; if (!host) return;
+  var f = function () { var m = sc.scrollWidth - sc.clientWidth; host.classList.toggle('x-r', m > 2 && sc.scrollLeft < m - 2); host.classList.toggle('x-l', m > 2 && sc.scrollLeft > 2);
+   if (m > 2 && !sc.hasAttribute('tabindex')) { sc.tabIndex = 0; if (!sc.hasAttribute('aria-label')) { var cap = sc.querySelector('caption'); sc.setAttribute('aria-label', (cap ? cap.textContent.trim() + ' · ' : '') + 'desplázate para ver más columnas'); } } };
+  f(); sc.addEventListener('scroll', f, { passive: true }); window.addEventListener('resize', f);
+ }
+ $$('.tw,.pm-tw').forEach(edges);
  var openDd = null;
  function closeDd(focus) { if (!openDd) return; var b = $('button[aria-expanded]', openDd); b.setAttribute('aria-expanded', 'false'); $('.dd__panel', openDd).hidden = true; if (focus) b.focus(); openDd = null; }
  $$('[data-dd]').forEach(function (dd) {
@@ -130,4 +146,28 @@
  });
  var ck = $('[data-clock]');
  if (ck && window.Intl) { var f = new Intl.DateTimeFormat('en-GB', { timeZone: ck.getAttribute('data-tz') || 'America/New_York', hour: '2-digit', minute: '2-digit', hour12: false }); var tick = function () { ck.textContent = f.format(new Date()); }; tick(); setInterval(tick, 20000); }
+ /* Panel «Filtros» (fase AR, compartido por Leads, Tabla, Calendario, Cronología, Prospectos, Actividad y Reportes): botón que abre un panel con los controles; elegir un valor lo aplica; Esc o clic fuera lo cierra */
+ $$('[data-fpop]').forEach(function (pop) {
+  var btn = $('.fpop__b', pop), form = pop.closest('form') || $('form', pop);
+  if (!btn) return;
+  var set = function (open, focusBtn) {
+   if (open) $$('[data-fpop].is-open').forEach(function (o) { if (o !== pop) { o.classList.remove('is-open'); $('.fpop__b', o).setAttribute('aria-expanded', 'false'); } });
+   pop.classList.toggle('is-open', open); btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+   if (open) { var first = $('select,input:not([type=hidden]),button.dp', $('.fpop__p', pop)); if (first) first.focus(); } else if (focusBtn) btn.focus();
+  };
+  btn.addEventListener('click', function () { set(!pop.classList.contains('is-open')); });
+  pop.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pop.classList.contains('is-open') && !e.defaultPrevented) { e.stopPropagation(); set(false, true); } });
+  D.addEventListener('click', function (e) { if (pop.classList.contains('is-open') && !pop.contains(e.target) && !(e.target.closest && e.target.closest('.dpk'))) set(false); });
+  if (!form || pop.hasAttribute('data-manual')) return;
+  var go = function () { if (form.requestSubmit) form.requestSubmit(); else form.submit(); };
+  $$('select,input[type=checkbox],input[type=date]', $('.fpop__p', pop)).forEach(function (c) { c.addEventListener('change', go); });
+  $$('[data-apply]', pop).forEach(function (b) { b.hidden = true; });
+ });
+ /* formularios de un solo control (p. ej. Responsable de la ficha): elegir ya guarda; el botón queda para quien no tiene JS */
+ $$('form[data-autosubmit]').forEach(function (form) {
+  $$('[data-apply]', form).forEach(function (b) { b.hidden = true; });
+  $$('select', form).forEach(function (c) { c.addEventListener('change', function () { if (form.requestSubmit) form.requestSubmit(); else form.submit(); }); });
+ });
+ /* sin parámetros vacíos en la URL (?q=&us=…) en los formularios de filtros GET */
+ $$('form[data-fclean]').forEach(function (form) { form.addEventListener('submit', function () { $$('input[name],select[name]', form).forEach(function (el) { if (el.value === '' || (el.type === 'checkbox' && !el.checked)) el.disabled = true; }); }); });
 })();

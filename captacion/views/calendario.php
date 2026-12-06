@@ -14,7 +14,7 @@ $backUrl = $q();
 $nFilters = count($f);
 $tz = Fmt::zone();
 $weekdays = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
-$fa = ['path' => '/calendario', 'keep' => ['vm' => $mode, 'd' => $anchor, 'ev' => $allTypes ? null : implode(',', $types)], 'temp' => true, 'fold' => true];
+$fa = ['path' => '/calendario', 'keep' => ['vm' => $mode, 'd' => $anchor, 'ev' => $allTypes ? null : implode(',', $types)], 'temp' => true];
 $lbl = static fn(array $ev): string => $ev['title'] . ($ev['lead'] !== null ? ' · ' . $ev['lead'] : '');
 $href = static fn(array $ev): string => $ev['lead_id'] !== null ? '/leads/' . $ev['lead_id'] : ($ev['kind'] === 'task' ? '/tareas?tab=week&w=' . substr((string) Fmt::et((string) $ev['at'])->format('Y-m-d'), 0, 10) : '/leads');
 $hm = static fn(array $ev): string => Fmt::et((string) $ev['at'])->format('H:i');
@@ -63,7 +63,6 @@ $addHref = static fn(string $ymd): string => $q(['nueva' => $ymd]) . '#nueva';
     <p class="sub">Calendario de seguimiento · horas en <?= $e($tz) ?><?= $cal !== null ? ' · ' . $e(Fmt::num($cal['total'])) . ($cal['total'] === 1 ? ' evento' : ' eventos') . ' en esta ' . ($mode === 'mes' ? 'vista del mes' : ($mode === 'semana' ? 'semana' : 'jornada')) : '' ?></p>
   </div>
   <div class="page-head__a">
-    <button class="btn btn--secondary filters-toggle filters-toggle--on" type="button" data-toggle="#filters" aria-expanded="<?= $nFilters > 0 ? 'true' : 'false' ?>" aria-controls="filters"><?= Ui::icon('filter') ?>Filtros<?= $nFilters > 0 ? ' <b class="badge">' . $e($nFilters) . '</b>' : '' ?></button>
     <?php if ($canWrite): ?>
       <a class="btn btn--primary" href="<?= $e($addHref($sel)) ?>" data-cal-new="<?= $e($sel) ?>"><span class="btn__t">Nueva tarea</span></a>
     <?php endif; ?>
@@ -136,6 +135,23 @@ $addHref = static fn(string $ymd): string => $q(['nueva' => $ymd]) . '#nueva';
         </div>
         <?php endforeach; ?>
       </div>
+      <?php
+      // Fase AT: agenda del día bajo la cuadrícula (solo en el móvil, donde los eventos del mes son puntos). Sin JS muestra el día elegido; con JS se cambia de día sin recargar.
+      $agDay = null;
+      foreach ($cal['days'] as $dd) {
+          if ($dd['ymd'] === $sel || ($agDay === null && $dd['today'])) {
+              $agDay = $dd;
+          }
+      }
+      $agDay ??= $cal['days'][0];
+      ?>
+      <section class="cal__ag" id="agenda" aria-labelledby="cal-ag-t" data-cal-ag>
+        <h3 class="cal__agt" id="cal-ag-t" aria-live="polite" data-cal-ag-t><?= $e(ucfirst($agDay['label'])) ?></h3>
+        <div data-cal-ag-b><?php if (!$agDay['events']): ?><p class="cal__e0">Nada programado este día.</p><?php else: ?><ul class="cal__c"><?php foreach ($agDay['events'] as $ev) { echo $card($ev); } ?></ul><?php endif; ?></div>
+        <?php foreach ($cal['days'] as $dd): if ($dd['events'] && $dd['ymd'] !== $agDay['ymd']): ?><template data-ag="<?= $e($dd['ymd']) ?>"><ul class="cal__c"><?php foreach ($dd['events'] as $ev) { echo $card($ev); } ?></ul></template><?php endif; endforeach; ?>
+        <template data-ag="<?= $e($agDay['ymd']) ?>"><?php if ($agDay['events']): ?><ul class="cal__c"><?php foreach ($agDay['events'] as $ev) { echo $card($ev); } ?></ul><?php endif; ?></template>
+        <?php foreach ($cal['days'] as $dd): ?><span hidden data-ag-l="<?= $e($dd['ymd']) ?>"><?= $e(ucfirst($dd['label'])) ?></span><?php endforeach; ?>
+      </section>
     <?php elseif ($mode === 'semana'): ?>
       <ol class="cal__g cal__g--w">
         <?php foreach ($cal['days'] as $d): ?>

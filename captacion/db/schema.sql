@@ -956,3 +956,147 @@ CREATE TABLE IF NOT EXISTS outbound_deliveries (
   KEY idx_outbound_status (status, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ===== 018_correo_prospectos.sql =====
+-- 018_correo_prospectos: correos en lote a prospectos FMCSA por segmentos (fase AQ, 2026-11-25; el cliente lo pidió en la reunión del 2026-11-24).
+--  1) prospect_campaigns: una campaña = un segmento (estado, flota, antigüedad de la autoridad, estado del prospecto) + asunto y cuerpo propios.
+--     status: draft | sending | paused | done | cancelled. test_sent_at: hace falta una prueba enviada DESPUÉS de la última edición para lanzar.
+--  2) prospect_campaign_recipients: la foto de destinatarios al lanzar (uno por prospecto y campaña) y su resultado; opened_at/open_count = píxel de apertura (orientativo).
+--  3) prospects_fmcsa: baja de correo (email_opt_out_at) y último correo enviado (last_emailed_at, para no repetir dentro del periodo de espera).
+
+CREATE TABLE IF NOT EXISTS prospect_campaigns (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name VARCHAR(120) NOT NULL,
+  segment JSON NOT NULL,
+  subject VARCHAR(190) NOT NULL,
+  body MEDIUMTEXT NOT NULL,
+  status VARCHAR(12) NOT NULL DEFAULT 'draft',
+  paused_reason VARCHAR(190) NULL,
+  total INT UNSIGNED NOT NULL DEFAULT 0,
+  test_sent_at DATETIME NULL,
+  created_by BIGINT UNSIGNED NULL,
+  launched_by BIGINT UNSIGNED NULL,
+  launched_at DATETIME NULL,
+  finished_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  deleted_at DATETIME NULL,
+  PRIMARY KEY (id),
+  KEY idx_pcamp_status (deleted_at, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS prospect_campaign_recipients (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  campaign_id BIGINT UNSIGNED NOT NULL,
+  prospect_id BIGINT UNSIGNED NOT NULL,
+  email VARCHAR(190) NOT NULL,
+  status VARCHAR(10) NOT NULL DEFAULT 'queued',
+  skip_reason VARCHAR(60) NULL,
+  error VARCHAR(255) NULL,
+  sent_at DATETIME NULL,
+  opened_at DATETIME NULL,
+  open_count SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_pcr (campaign_id, prospect_id),
+  KEY idx_pcr_status (campaign_id, status),
+  KEY idx_pcr_sent (status, sent_at),
+  KEY idx_pcr_prospect (prospect_id),
+  CONSTRAINT fk_pcr_campaign FOREIGN KEY (campaign_id) REFERENCES prospect_campaigns (id),
+  CONSTRAINT fk_pcr_prospect FOREIGN KEY (prospect_id) REFERENCES prospects_fmcsa (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE prospects_fmcsa ADD COLUMN email_opt_out_at DATETIME NULL AFTER dnc_at;
+ALTER TABLE prospects_fmcsa ADD COLUMN last_emailed_at DATETIME NULL AFTER email_opt_out_at;
+-- La lista de supresión (suppression.reason es VARCHAR(20)) guarda también la baja de correo de un prospecto: reason 'email_unsub' (Suppression::EMAIL_UNSUB).
+
+-- ===== 019_campanas_seguimiento.sql =====
+-- 019_campanas_seguimiento: segundo correo, clics y respuestas de las campañas a prospectos (fase AT, 2026-11-25; Carlos: «empieza por todas las de captación saliente»).
+--  1) prospect_campaigns: segundo correo opcional a los N días (followup_days 0 = sin segundo correo) con asunto y cuerpo propios.
+--  2) prospect_campaign_recipients: clic en un enlace del correo (clicked_at, click_count; /r/{token}), respuesta leída del buzón (replied_at) y estado del
+--     segundo correo en la misma fila (fu_status: queued | sent | failed | skipped; fu_sent_at; fu_skip_reason).
+--  3) prospects_fmcsa.email_replied_at: el prospecto respondió a un correo; entra en la «Lista de hoy» hasta que se le llame.
+
+ALTER TABLE prospect_campaigns ADD COLUMN followup_days TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER body;
+ALTER TABLE prospect_campaigns ADD COLUMN followup_subject VARCHAR(190) NULL AFTER followup_days;
+ALTER TABLE prospect_campaigns ADD COLUMN followup_body MEDIUMTEXT NULL AFTER followup_subject;
+
+ALTER TABLE prospect_campaign_recipients ADD COLUMN clicked_at DATETIME NULL AFTER open_count;
+ALTER TABLE prospect_campaign_recipients ADD COLUMN click_count SMALLINT UNSIGNED NOT NULL DEFAULT 0 AFTER clicked_at;
+ALTER TABLE prospect_campaign_recipients ADD COLUMN replied_at DATETIME NULL AFTER click_count;
+ALTER TABLE prospect_campaign_recipients ADD COLUMN fu_status VARCHAR(10) NULL AFTER replied_at;
+ALTER TABLE prospect_campaign_recipients ADD COLUMN fu_sent_at DATETIME NULL AFTER fu_status;
+ALTER TABLE prospect_campaign_recipients ADD COLUMN fu_skip_reason VARCHAR(60) NULL AFTER fu_sent_at;
+ALTER TABLE prospect_campaign_recipients ADD KEY idx_pcr_email (email);
+
+ALTER TABLE prospects_fmcsa ADD COLUMN email_replied_at DATETIME NULL AFTER last_emailed_at;
+
+-- ===== 020_prospeccion.sql =====
+-- 020_prospeccion: llamadas en frío más ágiles y contacto automático (fase AU, 2026-11-25; Carlos: «enfoquémonos en optimizar al máximo el manejo de los prospectos»).
+--  1) prospects_fmcsa.qual: lo que se averigua en la llamada (contacto, correo dado por teléfono, equipo, cuenta de Relay, si ya tiene dispatcher, mejor horario).
+--     Pasa al lead al convertirlo.
+--  2) prospects_fmcsa.callback_exact: el siguiente intento tiene HORA pedida por el prospecto («llámame a las 3»), no la de por defecto (9:00 a. m. ET).
+--  3) prospect_auto_mails: el correo automático tras una llamada sin respuesta (uno por prospecto, como mucho). Estados: queued | sent | skipped | failed.
+
+ALTER TABLE prospects_fmcsa ADD COLUMN qual JSON NULL AFTER fmcsa_data;
+ALTER TABLE prospects_fmcsa ADD COLUMN callback_exact TINYINT(1) NOT NULL DEFAULT 0 AFTER next_call_at;
+
+CREATE TABLE prospect_auto_mails (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  prospect_id BIGINT UNSIGNED NOT NULL,
+  email VARCHAR(190) NOT NULL,
+  status VARCHAR(10) NOT NULL DEFAULT 'queued',
+  skip_reason VARCHAR(60) NULL,
+  error VARCHAR(255) NULL,
+  created_by BIGINT UNSIGNED NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  sent_at DATETIME NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_pam_prospect (prospect_id),
+  KEY idx_pam_sent (status, sent_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ===== 021_vonage.sql =====
+-- 021_vonage: llamadas a prospectos desde el navegador con la Voice API de Vonage (fase AV, 2026-11-25; Carlos: «podemos conectarnos por API a Vonage para manejar las llamadas»).
+-- Una fila por llamada: se crea al pulsar «Llamar con Vonage» (status requested, con un ticket de un solo uso que el webhook answer exige), pasa a dialing cuando Vonage
+-- pide el NCCO y la actualizan los eventos del tramo al teléfono del prospecto (ringing, answered, completed, busy, unanswered, timeout, rejected, failed, cancelled).
+-- duration = segundos del tramo al prospecto (solo si contestó); price y rate como los manda Vonage (EUR según su documentación).
+
+CREATE TABLE prospect_voice_calls (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  prospect_id BIGINT UNSIGNED NOT NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  ticket CHAR(32) NOT NULL,
+  status VARCHAR(16) NOT NULL DEFAULT 'requested',
+  conversation_uuid VARCHAR(64) NULL,
+  app_uuid VARCHAR(64) NULL,
+  pstn_uuid VARCHAR(64) NULL,
+  answered_at DATETIME NULL,
+  ended_at DATETIME NULL,
+  duration INT UNSIGNED NULL,
+  price DECIMAL(10,5) NULL,
+  rate DECIMAL(10,5) NULL,
+  disconnected_by VARCHAR(16) NULL,
+  reject_reason VARCHAR(60) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_pvc_ticket (ticket),
+  KEY idx_pvc_conv (conversation_uuid),
+  KEY idx_pvc_prospect (prospect_id, created_at),
+  KEY idx_pvc_user (user_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ===== 022_captacion_aw.sql =====
+-- 022_captacion_aw: más leads desde la prospección (fase AW, 2026-11-25; Carlos: «realiza todo lo que consideres que nos ayudará a captar más leads con el CRM»).
+--  1) prospects_fmcsa.lang: idioma que prefiere el transportista (en | es | NULL = sin saber). Se anota en la llamada; decide el idioma del guion, de los correos
+--     automáticos y de las campañas (segmento por idioma) y pasa al lead al convertirlo.
+--  2) prospect_campaigns.lang: idioma de la campaña (pie, baja y variables en ese idioma).
+--  3) prospect_auto_mails.kind: los correos automáticos ahora son una cadencia: intro (al entrar en la lista), missed (tras no contestar, el de la fase AU)
+--     y breakup (último correo cuando se agotan los intentos). Uno de cada tipo por prospecto, como mucho.
+
+ALTER TABLE prospects_fmcsa ADD COLUMN lang CHAR(2) NULL AFTER qual;
+ALTER TABLE prospect_campaigns ADD COLUMN lang CHAR(2) NOT NULL DEFAULT 'en' AFTER segment;
+ALTER TABLE prospect_auto_mails ADD COLUMN kind VARCHAR(10) NOT NULL DEFAULT 'missed' AFTER prospect_id;
+ALTER TABLE prospect_auto_mails ADD UNIQUE KEY uq_pam_kind (prospect_id, kind);
+ALTER TABLE prospect_auto_mails DROP INDEX uq_pam_prospect;
+
