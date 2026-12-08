@@ -150,7 +150,7 @@ ns_default('LANGUAGES_TEXT', 'English and Spanish');
 // Descargables (BOL y agreement): el cliente pidió NO ofrecerlos hasta que estén aprobados. false (defecto) = en ENV=production las rutas /resources/bol-template/ y
 // /resources/dispatcher-carrier-agreement/ dan 404 y desaparecen de sitemap, llms, menús, listados, footer y enlaces; en staging se ven para revisar. true = se publican
 // (siempre que además existan los archivos de assets/downloads/ que declara cada ruta en needs_files).
-ns_default('DOWNLOADS_APPROVED', false);
+ns_default('DOWNLOADS_APPROVED', true);   // fase AZ (2026-12-08): Carlos ordena publicar el BOL; el agreement sigue en draft (sin archivo ni revisión)
 // URL del video del equipo (YouTube, Vimeo o .mp4). Vacía = no hay video: en producción se omiten la fachada, el play, la duración y los capítulos (en staging se ven para revisar el diseño).
 ns_default('DESK_VIDEO_URL', '');
 ns_default('SHOW_EQUIPMENT_CHIPS', false);  // chips "By equipment" del mega menú

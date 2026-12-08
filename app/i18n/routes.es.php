@@ -54,8 +54,8 @@ return [
     ],
     '/load-tracking/' => [
         'path'       => '/es/seguimiento-de-cargas/',
-        'title'      => 'Seguimiento de cargas y check calls | NorthStar Freight',
-        'meta'       => 'Seguimiento de cargas y check calls: seguimos cada carga desde la recogida hasta el POD con ETAs, horas de llegada e informes de incidentes.',
+        'title'      => 'Check calls y seguimiento de cargas | NorthStar Freight',
+        'meta'       => 'Check calls y seguimiento de cargas para owner-operators: seguimos cada carga desde la recogida hasta el POD con ETAs, llegadas e incidentes.',
         'h1'         => 'Seguimiento de cargas y check calls para tus camiones',
         'breadcrumb' => 'Seguimiento de cargas',
     ],
