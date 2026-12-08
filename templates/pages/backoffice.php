@@ -70,3 +70,5 @@ partial('summary', summary_for($route));
     ['path' => '/resources/rate-per-mile-calculator/', 'title' => 'Rate per mile calculator', 'text' => 'Check what a load really pays after deadhead and fuel before you book it.', 'chips' => ['Free', 'Calculator']],
 ], 'Free tools'); ?>
 
+
+<?php partial('faq', ['items' => route_faq_items($route), 'title' => 'Trucking back office questions', 'pre_cta' => true]); ?>

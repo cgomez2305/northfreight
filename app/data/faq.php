@@ -173,6 +173,11 @@ return [
             'a' => 'The desk does. Brokers get check calls and ETAs without you picking up the phone, and every update reaches you on WhatsApp.',
             'link' => ['label' => 'Load tracking', 'path' => '/load-tracking/'],
         ],
+        [
+            'q' => 'Should I dispatch myself or use a dispatch service?',
+            'a' => 'Dispatching yourself on a load board costs no fee, but the searching, broker setup, check calls and paperwork fall on you. A dispatch service takes that work off your day while you keep approving every load.',
+            'link' => ['label' => 'Compare both ways', 'path' => '/careers/owner-operators/'],
+        ],
     ],
 
     // /load-tracking/ (fase AP: respuestas ya afirmadas en el sitio)
@@ -191,10 +196,46 @@ return [
             'a' => 'Incidents are handled with evidence: arrival timestamps and photos stay on file, so detention or a dispute can be documented and followed up.',
             'link' => ['label' => 'How to get it paid', 'path' => '/blog/lumper-fees-detention-pay/'],
         ],
+        [
+            'q' => 'Is this load tracking software?',
+            'a' => 'No. It is a service: the desk follows each trip, logs ETAs, arrivals and departures, keeps brokers informed and sends you the updates on WhatsApp. You do not install anything.',
+        ],
+    ],
+
+    // /trucking-back-office/ (fase AZ: intención de búsqueda; solo alcance ya confirmado)
+    'backoffice' => [
+        [
+            'q' => 'What do trucking back office services include?',
+            'a' => 'Settlement preparation, dispute management, document organization, driver onboarding and account performance follow-up, according to the scope we agree with you.',
+        ],
+        [
+            'q' => 'Does the back office handle my money?',
+            'a' => 'No. We prepare and organize your paperwork. We do not handle your money: brokers, shippers or your factoring company pay you directly.',
+            'link' => ['label' => 'Trucking glossary', 'path' => '/resources/glossary/'],
+        ],
+    ],
+
+    // /how-it-works/ (fase AZ: preguntas informativas de la consulta «how does truck dispatching work»)
+    'how' => [
+        [
+            'q' => 'What is the difference between a dispatcher and a freight broker?',
+            'a' => 'A dispatcher is the person or team that finds and books loads for a carrier, deals with brokers, tracks every trip and keeps the paperwork. A broker is a licensed intermediary who connects shippers with carriers and pays the carrier for the load.',
+            'link' => ['label' => 'Trucking glossary', 'path' => '/resources/glossary/'],
+        ],
+        [
+            'q' => 'Do I need a dispatcher, or can I dispatch myself?',
+            'a' => 'You can dispatch yourself on a load board, and many owner-operators do. A dispatch desk makes sense when you would rather drive than search boards, set up with brokers and chase paperwork. Every decision stays yours either way.',
+            'link' => ['label' => 'Compare both ways', 'path' => '/careers/owner-operators/'],
+        ],
     ],
 
     // /amazon-relay-dispatch/ (copy-relay.md)
     'relay' => [
+        [
+            'q' => 'What is Amazon Relay?',
+            'a' => 'Amazon Relay is Amazon\'s load board and app for carriers, where loads, trips and blocks are booked and followed. Amazon decides who is approved, and the desk works inside your account once you are.',
+            'link' => ['label' => 'Amazon Relay requirements', 'path' => '/blog/amazon-relay-requirements/'],
+        ],
         [
             'q' => 'What does Amazon Relay dispatch include?',
             'a' => 'The desk searches and coordinates loads, plans the work, tracks drivers and trips, monitors your account performance and handles operational or payment disputes with evidence, according to the scope we agree with you.',
@@ -212,6 +253,11 @@ return [
             'a' => 'Yes. We book dry van freight through brokers.',
             'link' => ['label' => 'Dry van dispatch', 'path' => '/dry-van-dispatch/'],
         ],
+        [
+            'q' => 'How much does Amazon Relay dispatch cost?',
+            'a' => 'Amazon Relay dispatch is a flat fee per truck, between $20 and $40 per truck depending on how many trucks you run. Dry van and booking outside Amazon is currently 5% of the truck\'s gross for the week. These figures are estimates, not fixed prices: your final rate also depends on how you reach us, for example by referral or through an ad campaign. Billing is weekly. Scope is agreed before we start, so you always know what the desk handles.',
+            'link' => ['label' => 'What dispatchers charge', 'path' => '/blog/how-much-does-truck-dispatch-cost/'],
+        ],
     ],
 
     // /dry-van-dispatch/ (copy-dryvan.md)
@@ -228,6 +274,11 @@ return [
             'q' => 'How do I get updates?',
             'a' => 'On WhatsApp, at every stage of the load.',
             'link' => ['label' => 'Load tracking', 'path' => '/load-tracking/'],
+        ],
+        [
+            'q' => 'How much does dry van dispatch cost?',
+            'a' => 'Amazon Relay dispatch is a flat fee per truck, between $20 and $40 per truck depending on how many trucks you run. Dry van and booking outside Amazon is currently 5% of the truck\'s gross for the week. These figures are estimates, not fixed prices: your final rate also depends on how you reach us, for example by referral or through an ad campaign. Billing is weekly. Scope is agreed before we start, so you always know what the desk handles.',
+            'link' => ['label' => 'What dispatchers charge', 'path' => '/blog/how-much-does-truck-dispatch-cost/'],
         ],
     ],
 

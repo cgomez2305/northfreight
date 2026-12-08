@@ -61,3 +61,5 @@ partial('trio', ['label' => 'What the desk does on every load', 'items' => [
     <?php if (route_is_live('/careers/owner-operators/')): ?><p><a class="card__link" href="<?= e(url('/careers/owner-operators/')) ?>">Partner with the desk <span class="arrow" aria-hidden="true">→</span></a></p><?php endif; ?>
   </div>
 </section>
+
+<?php partial('faq', ['items' => route_faq_items($route), 'title' => 'Truck dispatching questions', 'pre_cta' => true]); ?>
