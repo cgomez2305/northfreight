@@ -24,3 +24,10 @@
 ## Preguntas abiertas para Carlos
 - ¿Creamos Facebook Page + TikTok + YouTube ahora o solo Instagram primero?
 - ¿Se etiquetan los videos como «hechos con AI»? (Recomendado: sí, ver reglas.)
+
+## Actualización 2026-12-08 (segunda ronda)
+- Frecuencia: la máxima sostenible para ganar tracción pronto (propuesta: 1 a 2 videos/día + 3 a 4 estáticos/semana, a validar y medir a 14 días).
+- Producción: videos 3D con hyperframes y three.js; estáticos con ChatGPT y Claude.
+- Plataformas: TikTok, Facebook e Instagram. Las cuentas no son prioridad ahora.
+- Referencias: tiktok.com/@dispatch.trucks y tiktok.com/@kings.of.hotshots (la segunda es hotshot: NorthStar no lo atiende).
+- Se pasa el trabajo a una sesión local con control remoto; mensaje en `08-handoff-sesion-local.md`.
