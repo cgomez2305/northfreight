@@ -149,7 +149,7 @@ return [
     'Open' => 'Abrir',
     'Over-the-shoulder view from inside a truck cab at sunset, with a hand on the steering wheel, a phone in the dash mount and the highway ahead' => 'Vista por encima del hombro desde la cabina de un camión al atardecer, con una mano en el volante, un teléfono en el soporte del tablero y la carretera adelante',
     'PAGE 1 OF 1' => 'PÁGINA 1 DE 1',
-    'PDF (print and fill by hand)' => 'PDF (imprime y llena a mano)',
+    'PDF (fill on screen or print)' => 'PDF (llénalo en pantalla o imprímelo)',
     'POD collected at delivery' => 'POD recogido en la entrega',
     'Pay for waiting at a facility beyond the free time in the rate confirmation.' => 'Pago por esperar en una instalación más allá del tiempo libre que marca el rate confirmation.',
     'Payment terms' => 'Condiciones de pago',

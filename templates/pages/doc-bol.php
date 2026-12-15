@@ -15,7 +15,7 @@ $doc = [
         ['Special instructions', 'appointments, temperature, hazmat flags and accessorials'],
         ['Three signatures', 'shipper, driver and receiver, with date and time for detention proof'],
     ],
-    'formats' => [['pdf', 'PDF (print and fill by hand)'], ['docx', 'Word (fill on your computer)']],
+    'formats' => [['pdf', 'PDF (fill on screen or print)'], ['docx', 'Word (fill on your computer)']],
     'submit'  => 'Download the BOL template',
     'notice'  => 'this is a generic template. Check it against what your shippers, brokers and receivers require before you use it.',
     'inside_title' => 'Every field of the BOL template, already in place',
