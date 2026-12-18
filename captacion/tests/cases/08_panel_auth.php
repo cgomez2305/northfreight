@@ -159,7 +159,7 @@ return static function (array $ctx): void {
     // 2FA correcto (paso -1 de la ventana)
     $r = $post('/login/2fa', ['_csrf' => $csrfT, 'code' => $code(-1)], $jar1);
     $sid2 = $cookieOf($jar1);
-    T::ok($r['status'] === 303 && Infra::header($r, 'location') === '/', '2FA con el codigo del paso anterior (ventana -1): entra');
+    T::ok($r['status'] === 303 && Infra::header($r, 'location') === '/bienvenida', '2FA con el codigo del paso anterior (ventana -1): entra (primer ingreso: recorrido de bienvenida)');
     T::ok($sid2 !== $sid1 && $sid2 !== '', 'el ID de sesion se regenera otra vez al completar el login');
     $r = $get('/', $jar1);
     T::ok($r['status'] === 200 && str_contains($r['body'], 'Carlos') && str_contains($r['body'], 'Estado del sistema') && (str_contains($r['body'], 'Leads recientes') || str_contains($r['body'], 'en cuanto llegue el primero')) && str_contains($r['body'], 'Salir'), 'panel: saludo, estado del sistema, leads recientes (o, con la base vacía, la tarjeta de primeros pasos) y salir');

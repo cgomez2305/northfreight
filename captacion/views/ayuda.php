@@ -37,6 +37,7 @@ $who = $isCaller ? 'a tu supervisor' : ($isAdmin ? 'al equipo de desarrollo (Cli
     <h1 class="h1">Guía de uso</h1>
     <p class="sub"><?= $show === $mine ? 'Lo que necesitas para trabajar con el CRM de captación de NorthStar, según tu tipo de cuenta.' : 'Así ve la guía una cuenta de tipo «' . $e($roles[$show]) . '».' ?></p>
   </div>
+  <?php if ($show === $mine): ?><div class="page-head__a"><a class="btn btn--secondary" href="/bienvenida"><?= Ui::icon('star') ?><span class="btn__t">Repetir el recorrido de bienvenida</span></a></div><?php endif; ?>
 </div>
 
 <?php if (count($can) > 1): ?>
@@ -74,6 +75,7 @@ $who = $isCaller ? 'a tu supervisor' : ($isAdmin ? 'al equipo de desarrollo (Cli
         <li><b>Crea tu contraseña</b> de al menos 12 caracteres.</li>
         <li><b>Activa el código de verificación.</b> Instala en tu teléfono una app de códigos (Google Authenticator, Microsoft Authenticator o Authy), escanea el código QR y escribe el código de 6 dígitos que aparece.</li>
         <li><b>Guarda los códigos de recuperación</b> en un lugar seguro: te sirven para entrar si pierdes el teléfono. Cada uno se usa una vez.</li>
+        <li><b>La primera vez que entras</b> se abre un recorrido de bienvenida de un minuto con lo esencial de tu tipo de cuenta y tus primeros pasos. Puedes repetirlo con el botón de arriba.</li>
         <li><b>Para entrar</b> después: correo, contraseña y el código de 6 dígitos de la app. La sesión se cierra sola tras 8 horas sin usarla y, como máximo, a las 24 horas.</li>
       </ol>
       <p class="muted">Tema claro u oscuro: en el menú de tu cuenta (tu nombre, abajo a la izquierda). Ahí también está esta guía.</p>

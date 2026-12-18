@@ -1,0 +1,36 @@
+/* Recorrido de bienvenida (/bienvenida, fase BF): todas las cuentas. Sobre panel.css. Sin JS se ven todos los pasos seguidos. */
+.ob{max-width:760px;margin:0 auto;display:grid;gap:16px}
+.ob-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ob-kicker{display:inline-flex;align-items:center;gap:8px;margin:0;font-size:var(--fs-sm);color:var(--ink-2)}
+.ob-kicker .ic{width:16px;height:16px;color:var(--accent)}
+.ob-dots{display:flex;gap:8px;justify-content:center}
+.ob-dot{width:28px;height:28px;padding:0;border:0;border-radius:50%;background:none;display:grid;place-items:center;cursor:pointer}
+.ob-dot::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--line-2)}
+.ob-dot.is-past::before{background:var(--accent-line)}
+.ob-dot[aria-current]::before{width:22px;border-radius:var(--r-pill);background:var(--accent)}
+.ob-count{margin:0;text-align:center;font-size:var(--fs-sm);color:var(--ink-3)}
+.ob-count:empty{display:none}
+.ob-step{padding:28px 32px;display:grid;gap:14px;scroll-margin-top:16px}
+.ob-ic{width:44px;height:44px;border-radius:50%;background:var(--accent-tint);color:var(--accent);display:grid;place-items:center}
+.ob-ic .ic{width:22px;height:22px}
+.ob-t{margin:0;font-size:var(--fs-h1);line-height:1.15;font-weight:600;color:var(--ink);outline:0}
+.ob-lead{margin:0;font-size:var(--fs-lg);line-height:1.55;color:var(--ink-2)}
+.ob-points{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ob-points li{display:flex;gap:10px;align-items:flex-start;line-height:1.55;color:var(--ink-2)}
+.ob-points .ic{flex:none;width:16px;height:16px;margin-top:4px;color:var(--accent)}
+.ob-where{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0;padding:10px 12px;border-radius:var(--r-in);background:var(--sunk);font-size:var(--fs-sm);color:var(--ink-3)}
+.ob-where b{color:var(--ink);font-weight:600}
+.ob-tasks{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ob-task{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-in)}
+.ob-task__m{flex:none;width:20px;height:20px;margin-top:1px;border:2px solid var(--line-2);border-radius:50%;display:grid;place-items:center}
+.ob-task.is-done .ob-task__m{border:0;color:var(--ok-dot)}
+.ob-task__m .ic{width:20px;height:20px}
+.ob-task__t{display:grid;gap:2px;min-width:0}
+.ob-task__t small{color:var(--ink-3);font-size:var(--fs-sm)}
+.ob-task.is-done b{color:var(--ink-2);font-weight:500}
+.ob-done{margin:0}
+.ob-step .ob-done .btn{justify-self:start}
+.ob-nav{display:flex;justify-content:space-between;gap:12px}
+.js-ob .ob-step:not(.is-on){display:none}
+@media (max-width:760px){.ob-step{padding:20px 18px}.ob-lead{font-size:var(--fs-md)}}
+.ob-nav [data-ob-next]{margin-left:auto}

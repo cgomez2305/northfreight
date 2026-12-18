@@ -28,7 +28,7 @@ return static function (array $ctx): void {
         // Fase AM
         '/importar' => ['datos'],
         // Fase BD y BE
-        '/guiones' => ['guiones'], '/guiones/nuevo' => ['guiones'], '/equipo' => ['config', 'cfg-usuarios', 'equipo'], '/ayuda' => ['ayuda'],
+        '/guiones' => ['guiones'], '/guiones/nuevo' => ['guiones'], '/equipo' => ['config', 'cfg-usuarios', 'equipo'], '/ayuda' => ['ayuda'], '/bienvenida' => ['onboarding'],
     ];
     $s = Panel::start($ctx, 'panel-pol');
     $admin = Panel::user('admin');

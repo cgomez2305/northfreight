@@ -76,7 +76,8 @@ final class AuthController extends Responder
         if ($r['via'] === 'recovery') {
             $_SESSION['notice'] = 'Entraste con un código de recuperación. Te quedan ' . (int) $r['recovery_left'] . ' sin usar.';
         }
-        self::redirect(self::home($user));
+        // fase BF: el primer ingreso de cada persona abre el recorrido de bienvenida (después, nunca más salvo que lo repita desde la guía)
+        self::redirect(\Captacion\Services\Prefs::get((int) $user['id'], 'onboard') === 'pending' ? '/bienvenida' : self::home($user));
     }
 
     public static function logout(): never

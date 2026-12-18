@@ -108,7 +108,7 @@ return static function (array $ctx): void {
     Db::run('UPDATE users SET totp_last_step = NULL WHERE id = ?', [$ana['id']]);
     $g = $viewer->get('/login/2fa');
     $r = $viewer->post('/login/2fa', ['_csrf' => $viewer->csrfOf($g['body']), 'code' => Totp::code($secret)]);
-    T::ok($r['status'] === 303 && Infra::header($r, 'location') === '/resultados', 'el lector entra con contraseña + 2FA y aterriza en /resultados');
+    T::ok($r['status'] === 303 && Infra::header($r, 'location') === '/bienvenida', 'el lector entra con contraseña + 2FA y, la primera vez, aterriza en el recorrido de bienvenida');
     $res = $viewer->get('/resultados');
     $viewer->csrf = $viewer->csrfOf($res['body']);
     T::ok($res['status'] === 200 && str_contains($res['body'], 'Resultados de captación') && $viewer->csrf !== '', '/resultados: 200 con el dashboard agregado');

@@ -58,7 +58,7 @@ return static function (array $ctx): void {
         '/config?tab=copias', '/config?tab=entrega', '/config?tab=correo', '/config?tab=usuarios', '/config?tab=prospectos', '/config?tab=canales', '/config?tab=reglas', '/prospectos', '/referidos', '/vacantes', '/vacantes/new', '/reportes',
         '/informes', '/comunicaciones', '/comunicaciones/inscripciones', '/comunicaciones/envios', '/comunicaciones/reactivacion', '/importar', '/prospectos/correos', '/prospectos/correos/nueva', '/prospectos/correos/nueva?inicio=fleet', '/nope',
         // Fase BD y BE
-        '/guiones', '/guiones/nuevo', '/guiones/general', '/equipo', '/ayuda', '/ayuda?rol=caller', '/ayuda?rol=supervisor', '/ayuda?rol=viewer'];
+        '/guiones', '/guiones/nuevo', '/guiones/general', '/equipo', '/ayuda', '/ayuda?rol=caller', '/ayuda?rol=supervisor', '/ayuda?rol=viewer', '/bienvenida'];
     $fail = [];
     $checked = 0;
     foreach ($routes as $route) {

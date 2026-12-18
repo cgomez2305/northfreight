@@ -10,6 +10,8 @@ declare(strict_types=1);
 
 namespace Captacion\Controllers;
 
+use Captacion\Services\ActivityLog;
+use Captacion\Services\Onboarding;
 use Captacion\Services\Prefs;
 
 final class AyudaController extends Responder
@@ -25,6 +27,20 @@ final class AyudaController extends Responder
             self::requirePost($back);
             Prefs::set((int) $user['id'], 'welcome', 'off');
             self::redirect($back);
+        }
+        $home = match ($role) { 'viewer' => '/resultados', 'caller', 'supervisor' => '/prospectos', default => '/' };
+        if ($path === '/bienvenida/listo') {   // fase BF: termina (o salta) el recorrido de bienvenida
+            self::requirePost('/bienvenida');
+            Prefs::set((int) $user['id'], 'onboard', 'done');
+            ActivityLog::record('onboarding_done', (int) $user['id'], 'user', (int) $user['id'], ['como' => ($_POST['how'] ?? '') === 'skip' ? 'saltado' : 'completo']);
+            self::redirect($home);
+        }
+        if ($path === '/bienvenida') {
+            $tasks = Onboarding::tasks($user);
+            self::page('bienvenida', $user, 'ayuda', [['Bienvenida', null]], [
+                'title' => 'Bienvenida', 'css' => ['onboarding'], 'js' => ['onboarding'], 'steps' => Onboarding::steps($role, (string) $user['name']),
+                'tasks' => $tasks, 'progress' => Onboarding::progress($tasks), 'home' => $home, 'roleLabel' => self::ROLES[$role] ?? '', 'pending' => Prefs::get((int) $user['id'], 'onboard') === 'pending',
+            ]);
         }
         $can = match ($role) {
             'admin' => array_keys(self::ROLES),

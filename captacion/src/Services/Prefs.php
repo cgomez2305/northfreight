@@ -12,7 +12,7 @@ use Captacion\Db;
 
 final class Prefs
 {
-    public const DEFAULTS = ['theme' => 'auto', 'side' => 'open', 'density' => 'comfortable', 'cols' => 'prof,st,eq,pts,temp,stage,resp,src,when', 'lmode' => 'lista', 'tcols' => 'prof,st,eq,trucks,exp,pts,temp,stage,resp,src,when,task', 'calm' => 'mes', 'keys' => 'on', 'welcome' => 'on'];
+    public const DEFAULTS = ['theme' => 'auto', 'side' => 'open', 'density' => 'comfortable', 'cols' => 'prof,st,eq,pts,temp,stage,resp,src,when', 'lmode' => 'lista', 'tcols' => 'prof,st,eq,trucks,exp,pts,temp,stage,resp,src,when,task', 'calm' => 'mes', 'keys' => 'on', 'welcome' => 'on', 'onboard' => 'pending'];
     /** Modo de vista de los leads que se recuerda por usuario (Q5c): cada uno es una pantalla con los mismos filtros (clave => ruta). */
     public const MODES = ['lista' => '/leads', 'tablero' => '/pipeline', 'tabla' => '/tabla', 'calendario' => '/calendario', 'cronologia' => '/cronologia'];
     /** Columnas opcionales de la bandeja (clave => etiqueta). «Lead» y la casilla siempre se ven. */
@@ -64,6 +64,7 @@ final class Prefs
             'calm' => in_array($v, ['mes', 'semana', 'dia'], true) ? $v : null,
             'keys' => in_array($v, ['on', 'off'], true) ? $v : null,   // fase AM: atajos de una tecla
             'welcome' => in_array($v, ['on', 'off'], true) ? $v : null,   // fase BE: aviso de bienvenida con la guía de uso
+            'onboard' => in_array($v, ['pending', 'done'], true) ? $v : null,   // fase BF: recorrido de bienvenida del primer ingreso
 
             default => null,
         };

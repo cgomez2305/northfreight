@@ -38,7 +38,7 @@ return static function (array $ctx): void {
 
     // ------------------------------------------------------------------ Bienvenida
     $home = $s->get('/prospectos')['body'];
-    T::ok(str_contains($home, 'aria-label="Bienvenida"') && str_contains($home, 'cómo invitar a tus agentes') && str_contains($home, 'href="/ayuda"'), 'el supervisor ve el aviso de bienvenida con el enlace a la guía');
+    T::ok(str_contains($home, 'aria-label="Bienvenida"') && str_contains($home, 'href="/bienvenida"'), 'el supervisor ve el aviso de bienvenida con el enlace al recorrido');
     T::ok(str_contains($home, 'href="/equipo"') && substr_count($home, 'href="/ayuda"') >= 2, '  y tiene Equipo y Guía de uso en el menú');
     T::ok(!str_contains($s->get('/guiones')['body'], 'aria-label="Bienvenida"'), '  el aviso sale solo en su pantalla de inicio');
     $r = $s->post('/ayuda/bienvenida', ['_csrf' => $s->csrf, 'back' => '/prospectos']);
@@ -57,7 +57,7 @@ return static function (array $ctx): void {
     T::ok($a->login($c1['email']), 'login del agente');
     $ga = $a->get('/ayuda');
     T::ok($ga['status'] === 200 && str_contains($ga['body'], 'Mis llamadas') && str_contains($ga['body'], 'Reglas de las llamadas') && !str_contains($ga['body'], 'Invitar a un agente') && !str_contains($ga['body'], 'rol='), 'guía del agente: su lista, llamar y reglas; sin invitar ni otras guías');
-    T::ok(str_contains($a->get('/prospectos')['body'], 'cómo trabajar tu lista de llamadas'), '  su bienvenida habla de su lista');
+    T::ok(str_contains($a->get('/prospectos')['body'], 'recorrido de bienvenida'), '  y él también ve el aviso del recorrido');
     T::eq($a->get('/equipo')['status'], 403, '  el agente no entra en Equipo');
     T::eq($a->post('/equipo/invitar', ['_csrf' => $a->csrf, 'name' => 'Intruso', 'email' => 'intruso@example.com'])['status'], 403, '  ni invita');
     $v = $panel->another();

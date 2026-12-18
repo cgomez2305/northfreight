@@ -160,7 +160,7 @@ switch (true) {
         ReferidosController::route(($m[1] ?? '') !== '' ? $m[1] : null, ($m[2] ?? '') !== '' ? $m[2] : null);
     case preg_match('#^/equipo(?:/(invitar|confirmar|bloquear|\d{1,12})(?:/(enlace|2fa|desactivar|activar))?)?$#', $path, $m) === 1:   // fase BE: el supervisor gestiona a los agentes
         EquipoController::route(($m[1] ?? '') !== '' ? $m[1] : null, ($m[2] ?? '') !== '' ? $m[2] : null);
-    case $path === '/ayuda' || $path === '/ayuda/bienvenida':   // fase BE: guía de uso por rol
+    case in_array($path, ['/ayuda', '/ayuda/bienvenida', '/bienvenida', '/bienvenida/listo'], true):   // fase BE: guía de uso por rol · fase BF: recorrido de bienvenida
         AyudaController::route($path);
     case preg_match('#^/guiones(?:/(nuevo|general|\d{1,12})(?:/(guardar|publicar|retirar|borrar|restaurar))?)?$#', $path, $m) === 1:   // fase BD: guiones del supervisor
         GuionesController::route(($m[1] ?? '') !== '' ? $m[1] : null, ($m[2] ?? '') !== '' ? $m[2] : null);

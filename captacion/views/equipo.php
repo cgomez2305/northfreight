@@ -17,7 +17,7 @@ $msg = $once !== null ? "Hola {$once['name']}, te doy acceso al CRM de captació
     . "2. Crea tu contraseña.\n"
     . "3. Instala en tu teléfono una app de códigos (Google Authenticator, Microsoft Authenticator o Authy) y escanea el código QR que te muestra.\n"
     . "4. Guarda los códigos de recuperación en un lugar seguro.\n\n"
-    . "Al entrar verás «Mis llamadas». En el menú de tu cuenta tienes la «Guía de uso» con todo el paso a paso.\nAcceso: {$baseUrl}/login" : '';
+    . "La primera vez que entres verás un recorrido de bienvenida de un minuto. Después, en el menú de tu cuenta tienes la «Guía de uso» con todo el paso a paso.\nAcceso: {$baseUrl}/login" : '';
 ?>
 <div class="page-head">
   <div>

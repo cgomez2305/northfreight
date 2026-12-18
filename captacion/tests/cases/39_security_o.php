@@ -46,7 +46,7 @@ return static function (array $ctx): void {
         // Fase BD · listas de llamada, «Llamar con la app» y guiones
         '/prospectos/listas', '/prospectos/listas/1', '/prospectos/1/dial', '/guiones', '/guiones/nuevo', '/guiones/general', '/guiones/1', '/guiones/1/publicar',
         // Fase BE · equipo del supervisor y guía de uso
-        '/equipo', '/equipo/invitar', '/equipo/confirmar', '/equipo/bloquear', '/equipo/1/desactivar', '/ayuda', '/ayuda/bienvenida',
+        '/equipo', '/equipo/invitar', '/equipo/confirmar', '/equipo/bloquear', '/equipo/1/desactivar', '/ayuda', '/ayuda/bienvenida', '/bienvenida', '/bienvenida/listo',
     ];
     $uncovered = [];
     foreach ($m1[1] as $p) {
@@ -102,7 +102,7 @@ return static function (array $ctx): void {
     $vUser = Panel::user('viewer');
     $viewer = $panel->another();
     T::ok($viewer->login($vUser['email']), 'login del lector');
-    $viewerOk = ['/resultados', '/informes', '/informes/1', '/ayuda', '/ayuda/bienvenida', '/login', '/logout', '/c/' . $token40, '/invite/' . $hex64, '/u/' . $tok20, '/o/' . $tok20, '/r/' . $tok20];
+    $viewerOk = ['/resultados', '/informes', '/informes/1', '/ayuda', '/ayuda/bienvenida', '/bienvenida', '/bienvenida/listo', '/login', '/logout', '/c/' . $token40, '/invite/' . $hex64, '/u/' . $tok20, '/o/' . $tok20, '/r/' . $tok20];
     $badV = [];
     $badVP = [];
     foreach ($samples as $path) {
@@ -136,7 +136,7 @@ return static function (array $ctx): void {
     $cUser = Panel::user('caller');
     $caller = $panel->another();
     T::ok($caller->login($cUser['email']), 'login del agente de llamadas');
-    $callerOk = ['/prospectos', '/ayuda', '/ayuda/bienvenida', '/login', '/logout', '/c/' . $token40, '/invite/' . $hex64, '/u/' . $tok20, '/o/' . $tok20, '/r/' . $tok20];
+    $callerOk = ['/prospectos', '/ayuda', '/ayuda/bienvenida', '/bienvenida', '/bienvenida/listo', '/login', '/logout', '/c/' . $token40, '/invite/' . $hex64, '/u/' . $tok20, '/o/' . $tok20, '/r/' . $tok20];
     $badC = [];
     $badCP = [];
     foreach ($samples as $path) {
@@ -171,7 +171,7 @@ return static function (array $ctx): void {
     $sup = $panel->another();
     T::ok($sup->login($sUser['email']), 'login del supervisor');
     $supOk = ['/prospectos', '/prospectos/1', '/prospectos/1/result', '/prospectos/1/convert', '/prospectos/1/dial', '/prospectos/listas', '/prospectos/listas/1', '/guiones', '/guiones/nuevo', '/guiones/general', '/guiones/1', '/guiones/1/publicar',
-        '/equipo', '/equipo/invitar', '/equipo/confirmar', '/equipo/bloquear', '/equipo/1/desactivar', '/ayuda', '/ayuda/bienvenida', '/ajax/vonage/start', '/ajax/vonage/call', '/login', '/logout', '/c/' . $token40, '/invite/' . $hex64, '/u/' . $tok20, '/o/' . $tok20, '/r/' . $tok20];
+        '/equipo', '/equipo/invitar', '/equipo/confirmar', '/equipo/bloquear', '/equipo/1/desactivar', '/ayuda', '/ayuda/bienvenida', '/bienvenida', '/bienvenida/listo', '/ajax/vonage/start', '/ajax/vonage/call', '/login', '/logout', '/c/' . $token40, '/invite/' . $hex64, '/u/' . $tok20, '/o/' . $tok20, '/r/' . $tok20];
     $badS = [];
     $badSP = [];
     foreach ($samples as $path) {

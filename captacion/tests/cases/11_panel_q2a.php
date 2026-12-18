@@ -289,7 +289,7 @@ return static function (array $ctx): void {
     T::eq($r['status'], 303, 'login (contrasena) correcto');
     $g = $get('/login/2fa');
     $r = $post('/login/2fa', ['_csrf' => $csrfOf($g['body']), 'code' => Totp::code('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP')]);
-    T::eq([$r['status'], Infra::header($r, 'location')], [303, '/'], 'login (2FA) correcto');
+    T::eq([$r['status'], Infra::header($r, 'location')], [303, '/bienvenida'], 'login (2FA) correcto (primer ingreso: recorrido de bienvenida)');
     $home = $get('/');
     T::eq($home['status'], 200, 'dashboard con sesion: 200');
     $csrf = $csrfOf($home['body']);

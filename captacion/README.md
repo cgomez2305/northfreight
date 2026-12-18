@@ -1521,3 +1521,39 @@ Carlos: «crea una guía, un onboarding para todos los usuarios, que se pueda co
 - `39_security_o`: las rutas nuevas en las matrices de anónimo, lector, agente y supervisor.
 - `17_pulido` y `36_css_classes` cubren `/equipo`, `/ayuda` y también `/guiones` (de paso se definieron `.gl-row__a` y `.gl-form`, que no tenían regla).
 - axe-core sin violaciones en Equipo y la guía (supervisor a 1440 y agente a 390).
+
+## 42. Recorrido de bienvenida del primer ingreso (fase BF, 2026-12-18)
+
+Carlos: «¿no hiciste un onboarding cuando alguien nuevo ingrese al panel? Hasta Jhonatan». Lo de la fase BE era un aviso y una guía para consultar; esto es un recorrido guiado que se abre solo. Sin migraciones ni variables nuevas.
+
+**Cómo funciona**
+- La preferencia nueva `onboard` (en `user_prefs`) vale `pending` por defecto, también para las cuentas que ya existían: cada persona lo ve una vez, Carlos incluido.
+- Tras el código de verificación, `AuthController` manda a **`/bienvenida`** en vez de a la pantalla de inicio mientras `onboard` sea `pending`. Los enlaces directos y las sesiones abiertas no cambian.
+- **«Empezar a trabajar»** o **«Saltar el recorrido»** hacen `POST /bienvenida/listo` (CSRF): `onboard=done`, registro `onboarding_done` en Actividad (completo o saltado) y vuelta al inicio del rol.
+- Se repite desde la Guía de uso (botón «Repetir el recorrido de bienvenida») o entrando en `/bienvenida`.
+
+**Contenido (`Services\Onboarding::steps`)**
+- Cada rol tiene 3 a 5 pantallas, cada una con icono, título, frase, puntos y «Dónde está» (por ejemplo «Menú › Equipo»):
+  - **Agente:** bienvenida, su lista, llamar y registrar, trabajar en orden (Modo llamada, listas, «Mi día»), reglas.
+  - **Supervisor:** bienvenida, arma tu equipo (invitar), reparte el trabajo (asignar, listas compartidas), dales el guion, sigue el día.
+  - **Administrador:** bienvenida, leads, prospección, equipo y accesos, conexiones.
+  - **Lector:** bienvenida, resultados, informes.
+- Al final, **«Tus primeros pasos»** (`Onboarding::tasks`), con el avance calculado con los datos reales (se marcan solos):
+  - **Agente:** cuenta activa, primera llamada registrada, primera lista guardada.
+  - **Supervisor:** invitar a su primer agente, asignar prospectos, publicar un guion, compartir una lista.
+  - **Administrador:** invitar a un supervisor, correo saliente listo, cómo llaman (Vonage o app), búsqueda diaria encendida.
+  - **Lector:** sin pasos.
+
+**Pantalla (`views/bienvenida.php`, `onboarding.css`, `onboarding.js`)**
+- Con JS se ve un paso a la vez: Siguiente y Atrás, puntos que llevan a cada paso, flechas del teclado, «Paso N de M» anunciado (`aria-live`), foco en el título de cada paso y el paso en el hash (`#ob-3`).
+- Sin JS se ven todos seguidos y el botón final funciona igual.
+
+**Aviso en la pantalla de inicio** (sustituye al de la fase BE)
+- Con el recorrido pendiente: «Haz el recorrido de bienvenida».
+- Hecho: «Primeros pasos: 1 de 4. Siguiente: …» con enlace al paso siguiente y a la lista completa, hasta terminarlos o pulsar «Ocultar».
+- El mensaje de invitación de Equipo avisa del recorrido.
+
+**Pruebas y verificación**
+- `60_bienvenida`, 33 casos: contenido por rol, avance real (invitar y llamar marcan su paso), primer login a `/bienvenida` en los cuatro roles, CSRF, vuelta al inicio, siguiente login directo, Actividad, aviso de avance, repetir y sin sesión.
+- `59`, `39`, `17` y `36` cubren las rutas nuevas.
+- Probado en la demo con supervisor y administrador a 1440 px y agente a 390 px; axe sin violaciones.

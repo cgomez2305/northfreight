@@ -153,12 +153,24 @@ $ni = static function (string $href, string $icon, string $label, string $key, a
     </header>
     <main id="main" class="main" tabindex="-1">
 <?php
-// fase BE: aviso de bienvenida con la guía de uso, solo en la pantalla de inicio de cada rol y hasta que la persona lo oculte
+// fase BE/BF: aviso en la pantalla de inicio de cada rol: recorrido pendiente, o avance de los «primeros pasos» hasta terminarlos u ocultarlo
 $wRole = (string) ($user['role'] ?? '');
 $wHome = ['caller' => '/prospectos', 'supervisor' => '/prospectos', 'viewer' => '/resultados', 'admin' => '/'][$wRole] ?? '';
 $wPath = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
-if (isset($prefs) && ($prefs['welcome'] ?? 'on') !== 'off' && $wHome !== '' && $wPath === $wHome): ?>
-      <div class="flash" role="note" aria-label="Bienvenida"><?= Ui::icon('info') ?><span class="flash__t">Hola, <?= $e(strtok((string) $user['name'], ' ')) ?>. ¿Primera vez aquí? La <a href="/ayuda">Guía de uso</a> te explica paso a paso <?= ['caller' => 'cómo trabajar tu lista de llamadas', 'supervisor' => 'cómo invitar a tus agentes, asignarles prospectos y pasarles el guion', 'viewer' => 'qué ves en Resultados e Informes', 'admin' => 'cada tipo de cuenta, cómo invitar al equipo y qué configurar'][$wRole] ?>. Siempre la tienes en el menú de tu cuenta.</span>
+$wMsg = null;
+if (isset($prefs) && ($prefs['welcome'] ?? 'on') !== 'off' && $wHome !== '' && $wPath === $wHome) {
+    $wName = $e((string) strtok((string) $user['name'], ' '));
+    if (($prefs['onboard'] ?? 'pending') === 'pending') {
+        $wMsg = 'Te damos la bienvenida, ' . $wName . '. Haz el <a href="/bienvenida">recorrido de bienvenida</a> (un minuto): te enseña dónde está cada cosa.';
+    } else {
+        $wProg = \Captacion\Services\Onboarding::progress(\Captacion\Services\Onboarding::tasks($user));
+        if ($wProg['total'] > 0 && $wProg['next'] !== null) {
+            $wMsg = 'Primeros pasos: <b>' . $e($wProg['done']) . ' de ' . $e($wProg['total']) . '</b>. Siguiente: <a href="' . $e($wProg['next']['href']) . '">' . $e($wProg['next']['label']) . '</a>. <a href="/bienvenida#ob-' . $e(count(\Captacion\Services\Onboarding::steps($wRole, '')) + 1) . '">Ver todos</a>';
+        }
+    }
+}
+if ($wMsg !== null): ?>
+      <div class="flash" role="note" aria-label="Bienvenida"><?= Ui::icon('info') ?><span class="flash__t"><?= $wMsg ?></span>
         <form method="post" action="/ayuda/bienvenida"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="back" value="<?= $e($wHome) ?>"><button class="link" type="submit">Ocultar</button></form></div>
 <?php endif; ?>
       <?php if (!empty($flash)): ?><div class="flash flash--<?= $flash['ok'] ? 'ok' : 'bad' ?>" role="<?= $flash['ok'] ? 'status' : 'alert' ?>" data-flash><?= Ui::icon($flash['ok'] ? 'check-circle' : 'alert') ?><span class="flash__t"><?= $e($flash['msg']) ?></span><?php if (!empty($flash['undo'])): ?>
