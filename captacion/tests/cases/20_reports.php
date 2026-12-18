@@ -247,6 +247,10 @@ return static function (array $ctx): void {
     };
     Db::pdo()->exec('DELETE FROM reports');
     Db::pdo()->exec('DELETE FROM jobs');
+    // Los leads y tareas de las secciones anteriores llevan fechas relativas a HOY (Clock::time()); según el día en que corra la suite caían dentro de la semana fija
+    // del 2 al 8 nov y el resumen contaba de más. Se borran (borrado lógico) para que esta sección vea solo sus propios datos.
+    Db::run('UPDATE leads SET deleted_at = ? WHERE deleted_at IS NULL', [Clock::now()]);
+    Db::run('UPDATE tasks SET deleted_at = ? WHERE deleted_at IS NULL', [Clock::now()]);
     $wk = static fn(): int => (int) Db::value("SELECT COUNT(*) FROM reports WHERE kind = 'weekly'");
     // semana del 2 al 8 nov 2026 (lunes a domingo); el lunes 9 a las 8:00 ET sale el resumen
     $inWeek = static fn(int $i, array $o) => Fx::lead($o + ['created_at' => Clock::at($et('2026-11-03 10:00') + $i * 600), 'equipment_types' => ['dry-van']]);
