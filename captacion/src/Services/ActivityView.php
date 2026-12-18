@@ -28,6 +28,8 @@ final class ActivityView
         'stage'  => ['Cambios de etapa', ['lead_stage', 'leads_bulk_stage', 'lead_reopen']],
         'delete' => ['Borrados', ['note_delete', 'task_delete', 'cost_delete', 'backup_purge', 'activity_purge']],
         'lead'   => ['Trabajo sobre leads', ['note_add', 'note_edit', 'task_add', 'task_done', 'task_reopen', 'task_edit', 'task_snooze', 'task_resched', 'call_log', 'consent_revoke']],
+        // fase BC: todo lo que hace o intenta un agente de llamadas con los datos, y las asignaciones
+        'agents' => ['Agentes de llamadas', ['prospect_phone_reveal', 'prospect_reveal_denied', 'caller_reveal_limit', 'caller_forbidden', 'caller_out_of_hours', 'prospect_access_denied', 'prospects_assign', 'prospects_unassign', 'prospects_release', 'callers_config']],
     ];
 
     public const LABELS = [
@@ -56,6 +58,10 @@ final class ActivityView
         'rules_set_create' => 'Conjunto de reglas creado', 'rules_set_delete' => 'Conjunto de reglas borrado', 'rules_sim_start' => 'Simulación de reglas', 'rules_sim_export' => 'Simulación exportada',
         'sequence_pause' => 'Secuencia pausada', 'sequence_resume' => 'Secuencia reanudada', 'sequence_remove' => 'Secuencia quitada', 'unsubscribe' => 'Baja de correo',
         'template_create' => 'Plantilla creada', 'template_update' => 'Plantilla editada', 'template_delete' => 'Plantilla borrada', 'template_restore' => 'Plantilla restaurada', 'template_test' => 'Prueba de plantilla',
+        'prospect_phone_reveal' => 'Número de prospecto visto', 'prospect_reveal_denied' => 'Número denegado (prospecto ajeno)', 'caller_reveal_limit' => 'Agente llegó al tope de números',
+        'caller_forbidden' => 'Agente intentó una sección no permitida', 'caller_out_of_hours' => 'Agente fuera de su horario', 'prospect_access_denied' => 'Acceso denegado a un prospecto ajeno',
+        'prospects_assign' => 'Prospectos asignados a un agente', 'prospects_unassign' => 'Prospectos devueltos a la bolsa', 'prospects_release' => 'Prospectos liberados de un agente', 'callers_config' => 'Protección de agentes cambiada',
+        'user_deactivate' => 'Usuario desactivado',
         'view_create' => 'Vista creada', 'view_update' => 'Vista actualizada', 'view_rename' => 'Vista renombrada', 'view_delete' => 'Vista borrada', 'webhooks_out_test' => 'Prueba de webhooks', 'webhooks_out_secret_changed' => 'Secreto de webhooks cambiado',
     ];
 

@@ -5,10 +5,11 @@ use Captacion\Middleware\SecurityHeaders;
 $nonce = SecurityHeaders::nonce();
 $assetV = static fn(string $f): string => (string) (@filemtime(CAPTACION_ROOT . '/public/assets/' . $f) ?: 1);
 $shell = !empty($shell);
-$brand = '<a class="brand" href="' . (!empty($isViewer) ? '/resultados' : '/') . '" aria-label="NorthStar Captación, ir al inicio" data-tip="NorthStar Captación"><img class="brand__mark" src="/assets/isotype.svg" width="26" height="26" alt=""><span class="brand__txt"><b>NorthStar</b><small>Captación</small></span></a>';
+$home = !empty($isCaller) ? '/prospectos' : (!empty($isViewer) ? '/resultados' : '/');   // fase BC: inicio por rol
+$brand = '<a class="brand" href="' . $home . '" aria-label="NorthStar Captación, ir al inicio" data-tip="NorthStar Captación"><img class="brand__mark" src="/assets/isotype.svg" width="26" height="26" alt=""><span class="brand__txt"><b>NorthStar</b><small>Captación</small></span></a>';
 ?>
 <!doctype html>
-<html lang="es"<?= isset($prefs) ? ' data-theme-pref="' . $e($prefs['theme']) . '" data-side="' . $e($prefs['side']) . '" data-density="' . $e($prefs['density']) . '"' . (empty($isViewer) ? ' data-kbd="' . $e($prefs['keys'] ?? 'on') . '"' : '') : '' ?>>
+<html lang="es"<?= isset($prefs) ? ' data-theme-pref="' . $e($prefs['theme']) . '" data-side="' . $e($prefs['side']) . '" data-density="' . $e($prefs['density']) . '"' . (empty($isRestricted) ? ' data-kbd="' . $e($prefs['keys'] ?? 'on') . '"' : (!empty($isCaller) ? ' data-kbd="off"' : '')) : '' ?>>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -39,10 +40,10 @@ $brand = '<a class="brand" href="' . (!empty($isViewer) ? '/resultados' : '/') .
   <aside class="side" id="side" aria-label="Navegación principal">
     <div class="side__head">
       <?= $brand ?>
-      <?php if (empty($isViewer)): ?><button class="icon-btn side__fold" type="button" data-side-toggle aria-pressed="<?= ($prefs['side'] ?? 'open') === 'collapsed' ? 'true' : 'false' ?>" aria-label="Contraer barra lateral" data-tip="Contraer barra lateral"><?= Ui::icon('panel-left') ?></button><?php endif; ?>
+      <?php if (empty($isRestricted)): ?><button class="icon-btn side__fold" type="button" data-side-toggle aria-pressed="<?= ($prefs['side'] ?? 'open') === 'collapsed' ? 'true' : 'false' ?>" aria-label="Contraer barra lateral" data-tip="Contraer barra lateral"><?= Ui::icon('panel-left') ?></button><?php endif; ?>
       <button class="icon-btn side__close" type="button" data-nav-close aria-label="Cerrar menú"><?= Ui::icon('x') ?></button>
     </div>
-<?php if (empty($isViewer)): ?>
+<?php if (empty($isRestricted)): ?>
     <button class="side__search" type="button" data-search data-tip="Buscar o ejecutar" aria-label="Buscar o ejecutar" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K /"><?= Ui::icon('search') ?><span>Buscar…</span><span class="kbds" aria-hidden="true"><kbd data-mod>Ctrl</kbd><kbd>K</kbd></span></button>
 <?php endif; ?>
     <nav class="side__nav" aria-label="Secciones">
@@ -54,7 +55,10 @@ $ni = static function (string $href, string $icon, string $label, string $key, a
         . ($n > 0 ? '<span class="badge badge--' . $e($o['cls'] ?? 'late') . '"' . (isset($o['title']) ? ' title="' . $e($o['title']) . '"' : '') . '>' . $e($n) . '<span class="sr"> ' . $e($o['sr'] ?? '') . '</span></span>' : '') . '</a>';
 };
 ?>
-<?php if (!empty($isViewer)): ?>
+<?php if (!empty($isCaller)): ?>
+      <?= $ni('/prospectos', 'phone', 'Mis llamadas', ($_SERVER['REQUEST_URI'] ?? '') === '/prospectos/llamar' || str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar?') ? 'x' : 'prospectos') ?>
+      <?= $ni('/prospectos/llamar', 'zap', 'Modo llamada', str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar') ? 'prospectos' : 'x') ?>
+<?php elseif (!empty($isViewer)): ?>
       <?= $ni('/resultados', 'bar-chart', 'Resultados', 'resultados') ?>
       <?= $ni('/informes', 'file', 'Informes', 'informes') ?>
 <?php else: ?>
@@ -87,9 +91,9 @@ $ni = static function (string $href, string $icon, string $label, string $key, a
     </nav>
     <div class="side__foot">
       <div class="dd" data-dd>
-        <button class="user" type="button" aria-expanded="false" aria-controls="dd-user" aria-label="Cuenta de <?= $e($user['name']) ?><?= empty($isViewer) && empty($sysOk) ? ' (hay avisos en el estado del sistema)' : '' ?>" data-tip="<?= $e($user['name']) ?>">
-          <span class="user__av"><?= Ui::avatar((string) $user['name'], 'md', 0) ?><?php if (empty($isViewer) && empty($sysOk)): ?><i class="user__st" title="Hay avisos en el estado del sistema"></i><?php endif; ?></span>
-          <span class="user__txt"><b><?= $e($user['name']) ?></b><small><?= $e($user['role'] === 'admin' ? 'Administrador' : 'Lector · NorthStar') ?></small></span>
+        <button class="user" type="button" aria-expanded="false" aria-controls="dd-user" aria-label="Cuenta de <?= $e($user['name']) ?><?= empty($isRestricted) && empty($sysOk) ? ' (hay avisos en el estado del sistema)' : '' ?>" data-tip="<?= $e($user['name']) ?>">
+          <span class="user__av"><?= Ui::avatar((string) $user['name'], 'md', 0) ?><?php if (empty($isRestricted) && empty($sysOk)): ?><i class="user__st" title="Hay avisos en el estado del sistema"></i><?php endif; ?></span>
+          <span class="user__txt"><b><?= $e($user['name']) ?></b><small><?= $e(['admin' => 'Administrador', 'caller' => 'Agente de llamadas'][$user['role']] ?? 'Lector · NorthStar') ?></small></span>
           <?= Ui::icon('chevrons') ?>
         </button>
         <div class="dd__panel dd__panel--up" id="dd-user" aria-label="Cuenta" hidden>
@@ -103,7 +107,7 @@ $ni = static function (string $href, string $icon, string $label, string $key, a
   <div class="col">
     <header class="top">
       <button class="icon-btn top__burger" type="button" data-nav-open aria-controls="side" aria-expanded="false" aria-label="Abrir menú"><?= Ui::icon('menu') ?></button>
-      <a class="top__logo" href="<?= !empty($isViewer) ? '/resultados' : '/' ?>" aria-label="Inicio"><img src="/assets/isotype.svg" width="26" height="26" alt=""></a>
+      <a class="top__logo" href="<?= $e($home) ?>" aria-label="Inicio"><img src="/assets/isotype.svg" width="26" height="26" alt=""></a>
       <nav class="crumbs" aria-label="Migas de pan">
         <ol>
           <?php foreach ($crumbs as $i => [$text, $href]): $last = $i === count($crumbs) - 1; ?>
@@ -112,10 +116,10 @@ $ni = static function (string $href, string $icon, string $label, string $key, a
         </ol>
       </nav>
       <div class="top__tools">
-        <?php if (empty($isViewer)): ?><button class="icon-btn top__search" type="button" data-search aria-haspopup="dialog" aria-label="Buscar o ejecutar"><?= Ui::icon('search') ?></button><?php endif; ?>
+        <?php if (empty($isRestricted)): ?><button class="icon-btn top__search" type="button" data-search aria-haspopup="dialog" aria-label="Buscar o ejecutar"><?= Ui::icon('search') ?></button><?php endif; ?>
         <span class="clock" title="Hora en <?= $e(\Captacion\Services\Display::timezone()) ?>"><?= $e(\Captacion\Services\Fmt::zone()) ?> <time data-clock data-tz="<?= $e(\Captacion\Services\Display::timezone()) ?>"><?= $e(\Captacion\Services\Fmt::et(\Captacion\Clock::time())->format('H:i')) ?></time></span>
         <button class="icon-btn thm" type="button" data-theme-cycle aria-label="Cambiar tema de color"><?= Ui::icon('sun', 'thm__sun') ?><?= Ui::icon('moon', 'thm__moon') ?><?= Ui::icon('monitor', 'thm__auto') ?></button>
-        <?php if (empty($isViewer)): ?><div class="dd" data-dd data-notes>
+        <?php if (empty($isRestricted)): ?><div class="dd" data-dd data-notes>
           <button class="icon-btn" type="button" aria-expanded="false" aria-controls="dd-notes" aria-haspopup="dialog" aria-label="Avisos<?= $unread > 0 ? ', ' . $unread . ' sin leer' : '' ?>">
             <?= Ui::icon('bell') ?><span class="icon-btn__n" data-unread<?= $unread > 0 ? '' : ' hidden' ?>><?= $e($unread) ?></span>
           </button>
@@ -149,7 +153,10 @@ $ni = static function (string $href, string $icon, string $label, string $key, a
 
 <?php if (empty($hideTabbar)): ?>
 <nav class="tabbar" aria-label="Acceso rápido">
-<?php if (!empty($isViewer)): ?>
+<?php if (!empty($isCaller)): ?>
+  <a class="tab<?= $active === 'prospectos' && !str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar') ? ' is-on' : '' ?>" href="/prospectos"><?= Ui::icon('phone') ?><span>Mis llamadas</span></a>
+  <a class="tab<?= str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar') ? ' is-on' : '' ?>" href="/prospectos/llamar"><?= Ui::icon('zap') ?><span>Modo llamada</span></a>
+<?php elseif (!empty($isViewer)): ?>
   <a class="tab<?= $active === 'resultados' ? ' is-on' : '' ?>" href="/resultados"><?= Ui::icon('bar-chart') ?><span>Resultados</span></a>
   <a class="tab<?= $active === 'informes' ? ' is-on' : '' ?>" href="/informes"><?= Ui::icon('file') ?><span>Informes</span></a>
 <?php else: ?>
@@ -162,7 +169,7 @@ $ni = static function (string $href, string $icon, string $label, string $key, a
 </nav>
 <?php endif; ?>
 
-<?php if (empty($isViewer)): ?><dialog class="dlg dlg--search" id="search" aria-label="Buscar y ejecutar comandos" data-cmds="<?= $e(json_encode($cmds ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?>">
+<?php if (empty($isRestricted)): ?><dialog class="dlg dlg--search" id="search" aria-label="Buscar y ejecutar comandos" data-cmds="<?= $e(json_encode($cmds ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?>">
   <div class="srch" role="search">
     <div class="srch__bar"><?= Ui::icon('search') ?>
       <input id="search-q" type="text" enterkeyhint="go" role="combobox" aria-expanded="false" aria-controls="search-list" aria-autocomplete="list" placeholder="Busca un lead o escribe una acción…" autocomplete="off" spellcheck="false" maxlength="100" aria-label="Buscar leads o ejecutar una acción">
@@ -221,7 +228,7 @@ $ni = static function (string $href, string $icon, string $label, string $key, a
 </dialog>
 <script nonce="<?= $e($nonce) ?>" src="/assets/panel.js?v=<?= $e($assetV('panel.js')) ?>" defer data-csrf="<?= $e($csrf) ?>"></script>
 <script nonce="<?= $e($nonce) ?>" src="/assets/ctl.js?v=<?= $e($assetV('ctl.js')) ?>" defer data-css-v="<?= $e($assetV('ctl.css')) ?>"></script>
-<?php if (empty($isViewer)): ?><script nonce="<?= $e($nonce) ?>" src="/assets/ux.js?v=<?= $e($assetV('ux.js')) ?>" defer data-csrf="<?= $e($csrf) ?>" data-css-v="<?= $e($assetV('ux.css')) ?>"></script><?php endif; ?>
+<?php if (empty($isViewer)): /* fase BC: el agente también (diálogos de confirmación), con los atajos apagados */ ?><script nonce="<?= $e($nonce) ?>" src="/assets/ux.js?v=<?= $e($assetV('ux.js')) ?>" defer data-csrf="<?= $e($csrf) ?>" data-css-v="<?= $e($assetV('ux.css')) ?>"></script><?php endif; ?>
 <?php foreach (($js ?? []) as $script): if (preg_match('/^[a-z0-9-]{2,24}$/', (string) $script) !== 1) { continue; } ?>
 <script nonce="<?= $e($nonce) ?>" src="/assets/<?= $e($script) ?>.js?v=<?= $e($assetV($script . '.js')) ?>" defer data-csrf="<?= $e($csrf) ?>"></script>
 <?php endforeach; ?>

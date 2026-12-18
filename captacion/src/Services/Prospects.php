@@ -50,6 +50,80 @@ final class Prospects
     /** Condición SQL de cada tramo de flota (fase BB: se combinan con OR). */
     private const FLEET_SQL = ['1' => 'p.fleet_size = 1', '2-5' => 'p.fleet_size BETWEEN 2 AND 5', '6+' => 'p.fleet_size >= 6'];
     public const AGES = [3 => '3 meses o menos', 6 => '6 meses o menos', 12 => '12 meses o menos'];
+    /** Fase BC: id del agente al que se limita TODA consulta de prospectos de esta petición (null = administrador, sin límite). Lo fija Responder::user. */
+    private static ?int $scope = null;
+
+    public static function scope(?int $callerId): void
+    {
+        self::$scope = $callerId;
+    }
+
+    public static function scopedTo(): ?int
+    {
+        return self::$scope;
+    }
+
+    /** ¿Puede este usuario actuar sobre el prospecto? Administradores, siempre; agentes, solo si está asignado a ellos. */
+    public static function canAct(array $user, int $id): bool
+    {
+        if (($user['role'] ?? '') === 'admin') {
+            return true;
+        }
+        if (($user['role'] ?? '') !== 'caller') {
+            return false;
+        }
+        return (int) Db::value('SELECT COUNT(*) FROM prospects_fmcsa WHERE id = ? AND deleted_at IS NULL AND assigned_to = ?', [$id, (int) $user['id']]) === 1;
+    }
+
+    /**
+     * Fase BC: asigna a uno o varios agentes los prospectos que cumplen los filtros (en el orden de la lista: primero los que se pueden llamar ya y por prioridad),
+     * hasta $limit, repartidos por turnos. Se saltan «no llamar», convertidos y los que ya tiene otro agente salvo que $steal (reasignar).
+     * @param list<int> $callerIds @return array{ok:bool,msg:string,n?:int}
+     */
+    public static function assign(array $f, int $now, array $callerIds, int $limit, int $adminId, bool $steal = false): array
+    {
+        $valid = Callers::active();
+        $callerIds = array_values(array_unique(array_filter(array_map('intval', $callerIds), static fn($i) => isset($valid[$i]))));
+        if (!$callerIds) {
+            return self::fail('Elige al menos un agente activo.');
+        }
+        if ($limit < 1 || $limit > 2000) {
+            return self::fail('Elige cuántos prospectos asignar (1 a 2.000).');
+        }
+        [$sql, $p] = self::where($f, $now);
+        $sql .= " AND p.do_not_call = 0 AND p.converted_lead_id IS NULL AND p.status NOT IN ('converted', 'dnc')" . ($steal ? '' : ' AND p.assigned_to IS NULL');
+        [$sel, $sp, $order, $op] = self::ordering($f['tab'], $now);
+        $ids = array_map(static fn($r) => (int) $r['id'], Db::all("SELECT p.id, $sel FROM prospects_fmcsa p WHERE $sql ORDER BY $order LIMIT " . $limit, array_merge($sp, $p, $op)));
+        if (!$ids) {
+            return self::fail($steal ? 'Ningún prospecto cumple los filtros.' : 'No hay prospectos sin asignar con esos filtros.');
+        }
+        $per = [];
+        foreach ($ids as $i => $id) {
+            $per[$callerIds[$i % count($callerIds)]][] = $id;
+        }
+        Db::transaction(static function () use ($per, $now): void {
+            foreach ($per as $uid => $list) {
+                Db::run('UPDATE prospects_fmcsa SET assigned_to = ?, assigned_at = ? WHERE id IN (' . implode(',', array_map('intval', $list)) . ')', [$uid, Clock::at($now)]);
+            }
+        });
+        $parts = [];
+        foreach ($per as $uid => $list) {
+            $parts[] = $valid[$uid] . ': ' . count($list);
+            ActivityLog::record('prospects_assign', $adminId, 'user', $uid, ['prospectos' => count($list), 'filtros' => array_filter($f, static fn($v) => $v !== '' && $v !== 0)]);
+        }
+        return self::ok('Asignados ' . count($ids) . ' prospectos (' . implode(' · ', $parts) . ').', ['n' => count($ids)]);
+    }
+
+    /** Fase BC: devuelve a la bolsa los prospectos abiertos que cumplen los filtros (p. ej. ow=7 para los de un agente). @return array{ok:bool,msg:string} */
+    public static function unassign(array $f, int $now, int $adminId): array
+    {
+        [$sql, $p] = self::where($f, $now);
+        $n = Db::run("UPDATE prospects_fmcsa p SET p.assigned_to = NULL, p.assigned_at = NULL WHERE $sql AND p.assigned_to IS NOT NULL AND p.converted_lead_id IS NULL AND p.status NOT IN ('converted', 'dnc')", $p)->rowCount();
+        if ($n > 0) {
+            ActivityLog::record('prospects_unassign', $adminId, 'prospect', null, ['prospectos' => $n, 'filtros' => array_filter($f, static fn($v) => $v !== '' && $v !== 0)]);
+        }
+        return $n > 0 ? self::ok("$n prospectos vuelven a la bolsa general.") : self::fail('Ningún prospecto asignado cumple esos filtros.');
+    }
 
     private static function fail(string $msg): array
     {
@@ -85,6 +159,7 @@ final class Prospects
             'tab' => isset(self::TABS[$tab]) ? $tab : 'today', 'q' => $s('q', 100), 'us' => LeadQuery::multi($in['us'] ?? null, static fn(string $v): ?string => isset(UsStates::NAMES[strtoupper($v)]) ? strtoupper($v) : null),
             'fl' => LeadQuery::multi($in['fl'] ?? null, static fn(string $v): ?string => isset(self::FLEETS[$v]) ? $v : null),
             'ag' => isset(self::AGES[$ag]) ? $ag : 0, 'ph' => $s('ph', 4) === 'mail' ? 'mail' : '', 'now' => $s('now', 1) === '1' ? '1' : '',
+            'ow' => preg_match('/^(none|[1-9]\d{0,9})$/', $s('ow', 10)) === 1 ? $s('ow', 10) : '',   // fase BC: agente asignado (none = bolsa general); solo administradores
         ];
     }
 
@@ -105,7 +180,8 @@ final class Prospects
     public static function stateFacets(): array
     {
         $out = [];
-        foreach (Db::all("SELECT state, COUNT(*) AS n FROM prospects_fmcsa WHERE deleted_at IS NULL AND state IS NOT NULL AND state <> '' GROUP BY state ORDER BY state") as $r) {
+        $sc = self::$scope !== null ? ' AND assigned_to = ' . (int) self::$scope : '';   // fase BC: el agente solo ve los estados de sus prospectos
+        foreach (Db::all("SELECT state, COUNT(*) AS n FROM prospects_fmcsa WHERE deleted_at IS NULL AND state IS NOT NULL AND state <> ''$sc GROUP BY state ORDER BY state") as $r) {
             $out[(string) $r['state']] = (int) $r['n'];
         }
         return $out;
@@ -122,6 +198,15 @@ final class Prospects
     {
         $w = ['p.deleted_at IS NULL'];
         $params = [];
+        if (self::$scope !== null) {   // fase BC: un agente solo ve sus prospectos asignados, sin excepción (lista, conteos, Modo llamada, campañas no aplica)
+            $w[] = 'p.assigned_to = ?';
+            $params[] = self::$scope;
+        } elseif (($f['ow'] ?? '') === 'none') {
+            $w[] = 'p.assigned_to IS NULL';
+        } elseif (($f['ow'] ?? '') !== '') {
+            $w[] = 'p.assigned_to = ?';
+            $params[] = (int) $f['ow'];
+        }
         if ($withTab) {
             switch ($f['tab']) {
                 case 'today':
@@ -165,14 +250,22 @@ final class Prospects
             $q = $f['q'];
             $digits = preg_replace('/\D/', '', $q) ?? '';
             $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%';
-            $parts = ['p.legal_name LIKE ?', 'p.dba LIKE ?', 'p.city LIKE ?', 'p.email LIKE ?'];
-            $params = array_merge($params, [$like, $like, $like, $like]);
+            $hidden = self::$scope !== null;   // fase BC: un agente no busca por correo ni por teléfono (no los ve; así tampoco puede adivinarlos)
+            $parts = ['p.legal_name LIKE ?', 'p.dba LIKE ?', 'p.city LIKE ?'];
+            $params = array_merge($params, [$like, $like, $like]);
+            if (!$hidden) {
+                $parts[] = 'p.email LIKE ?';
+                $params[] = $like;
+            }
             if (strlen($digits) >= 3) {
                 $parts[] = 'p.usdot LIKE ?';
                 $parts[] = 'p.mc_number LIKE ?';
-                $parts[] = 'p.phone LIKE ?';
                 $d = '%' . $digits . '%';
-                $params = array_merge($params, [$d, $d, $d]);
+                $params = array_merge($params, [$d, $d]);
+                if (!$hidden) {
+                    $parts[] = 'p.phone LIKE ?';
+                    $params[] = $d;
+                }
             }
             $w[] = '(' . implode(' OR ', $parts) . ')';
         }
@@ -323,7 +416,8 @@ final class Prospects
     {
         $start = self::etToUtc(self::etDay($now)) ?? Clock::at($now - 86400);
         $out = ['calls' => 0, 'spoke' => 0, 'interested' => 0, 'converted' => 0, 'mine' => 0, 'goal' => (int) ProspectConfig::get()['daily_goal']];
-        foreach (Db::all('SELECT result, user_id, COUNT(*) AS n FROM prospect_calls WHERE created_at >= ? GROUP BY result, user_id', [$start]) as $r) {
+        $mineOnly = self::$scope !== null ? ' AND user_id = ' . (int) self::$scope : '';   // fase BC: el agente ve solo sus números, no los del equipo
+        foreach (Db::all("SELECT result, user_id, COUNT(*) AS n FROM prospect_calls WHERE created_at >= ?$mineOnly GROUP BY result, user_id", [$start]) as $r) {
             $n = (int) $r['n'];
             if (isset(self::RESULTS[$r['result']])) {
                 $out['calls'] += $n;
@@ -500,7 +594,7 @@ final class Prospects
         try {
             $r = Db::transaction(static function () use ($id, $result, $note, $next, $userId, $nextTime, $nextDate, $qual, $lang): array {
                 $p = Db::one('SELECT * FROM prospects_fmcsa WHERE id = ? AND deleted_at IS NULL FOR UPDATE', [$id]);
-                if ($p === null) {
+                if ($p === null || (self::$scope !== null && (int) $p['assigned_to'] !== self::$scope)) {   // fase BC: un agente solo registra en sus prospectos
                     return self::fail('El prospecto no existe.');
                 }
                 $exact = false;
@@ -735,7 +829,7 @@ final class Prospects
     public static function convert(int $id, int $userId): array
     {
         $p = self::find($id);
-        if ($p === null) {
+        if ($p === null || (self::$scope !== null && (int) $p['assigned_to'] !== self::$scope)) {   // fase BC: un agente solo convierte sus prospectos
             return self::fail('El prospecto no existe.');
         }
         if ((int) $p['do_not_call'] === 1) {

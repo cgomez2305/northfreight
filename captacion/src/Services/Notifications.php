@@ -42,6 +42,15 @@ final class Notifications
                 'meta' => $secs !== null ? 'El más antiguo venció hace ' . Fmt::dur($secs) : 'Sin primer contacto', 'href' => '/leads?sla=1',
             ];
         }
+        // Fase BC: agentes que llegaron al tope de números revelados (posible uso indebido de la lista): uno por agente, durante 24 h
+        foreach (Callers::limitAlerts(Clock::time()) as $a) {
+            $items[] = [
+                'key' => 'caller_reveal_limit:' . $a['id'] . ':' . $a['at'], 'kind' => 'warn',
+                'title' => $a['name'] . ' llegó al tope de números visibles',
+                'meta' => 'Revisa su actividad antes de ampliar el tope · ' . Fmt::ago($a['at']),
+                'href' => '/actividad?' . http_build_query(['us' => $a['id']]),
+            ];
+        }
         $failed = (int) Db::value("SELECT COUNT(*) FROM jobs WHERE status = 'failed'");
         if ($failed > 0) {
             $last = Db::one("SELECT id, type, last_error FROM jobs WHERE status = 'failed' ORDER BY id DESC LIMIT 1");

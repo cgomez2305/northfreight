@@ -17,9 +17,11 @@ final class AuthController extends Responder
         Session::start();
         if (Session::userId() !== null) {
             $u = User::find((int) Session::userId());
-            self::redirect(($u['role'] ?? '') === 'viewer' ? '/resultados' : '/');
+            self::redirect(self::home($u));
         }
-        $vars = ['title' => 'Entrar', 'csrf' => Session::csrf(), 'notice' => Session::wasExpired() ? 'La sesión caducó por inactividad. Entra de nuevo.' : null];
+        $pulled = is_string($_SESSION['notice'] ?? null) ? $_SESSION['notice'] : null;   // fase BC: aviso de un agente expulsado por horario
+        unset($_SESSION['notice']);
+        $vars = ['title' => 'Entrar', 'csrf' => Session::csrf(), 'notice' => Session::wasExpired() ? 'La sesión caducó por inactividad. Entra de nuevo.' : $pulled];
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
             self::html('login', $vars);
         }
@@ -35,6 +37,9 @@ final class AuthController extends Responder
         }
         if ($r['status'] !== 'ok') {
             self::html('login', ['error' => 'Correo o contraseña incorrectos.', 'email' => $email] + $vars, 401);
+        }
+        if (($r['user']['role'] ?? '') === 'caller' && !\Captacion\Services\Callers::withinHours(\Captacion\Clock::time())) {   // fase BC: agentes solo en su horario
+            self::html('login', ['error' => \Captacion\Services\Callers::hoursMessage(), 'email' => $email] + $vars, 403);
         }
         Session::setPending((int) $r['user']['id']);
         self::redirect('/login/2fa');
@@ -71,7 +76,7 @@ final class AuthController extends Responder
         if ($r['via'] === 'recovery') {
             $_SESSION['notice'] = 'Entraste con un código de recuperación. Te quedan ' . (int) $r['recovery_left'] . ' sin usar.';
         }
-        self::redirect(($user['role'] ?? '') === 'viewer' ? '/resultados' : '/');
+        self::redirect(self::home($user));
     }
 
     public static function logout(): never
@@ -86,5 +91,11 @@ final class AuthController extends Responder
         }
         Session::destroy();
         self::redirect('/login');
+    }
+
+    /** Inicio de cada rol: el lector va a /resultados, el agente a /prospectos (sus llamadas) y el administrador al dashboard. */
+    private static function home(?array $u): string
+    {
+        return match ($u['role'] ?? '') { 'viewer' => '/resultados', 'caller' => '/prospectos', default => '/' };
     }
 }

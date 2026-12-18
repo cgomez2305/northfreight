@@ -1337,3 +1337,64 @@ Carlos: «que el filtro pueda seleccionar 2 o 3 opciones y que la exportación s
 **Pendiente:**
 - Probar en Excel de Windows y Mac y en Numbers.
 - Safari y Firefox: el `<details>` funciona, pero no se revisó el aspecto.
+
+## 39. Agentes de llamadas en frío (fase BC, 2026-12-18)
+
+Carlos: «usuarios para los que hacen las llamadas en frío, con los permisos que consideres; proteger la data, que el que llama no pueda usar la data como infiltrado y que todo se centralice en el CRM».
+
+**Rol nuevo `caller` (agente de llamadas)**
+- Migración `023_agentes.sql`:
+  - `users.role` admite `caller`.
+  - `prospects_fmcsa.assigned_to` / `assigned_at` guardan a qué agente está asignado cada prospecto; NULL es la bolsa general.
+- Acceso **denegado por defecto**, igual que el lector: `Responder::user(…, $callerOk)` y `userJson`/`jsonPost` con el mismo parámetro.
+  - Solo abren el paso al agente `/prospectos` (lista y Modo llamada; registrar resultado, «Mostrar número» y convertir), `/ajax/vonage/start|call` y `/ajax/prefs` (solo el tema).
+  - Cualquier otra ruta da 403 y `/` lleva a `/prospectos`. La matriz de la prueba 39 lo comprueba en todas las rutas del panel.
+- **Alcance:** `Prospects::scope($id)` limita en cada petición toda consulta de prospectos (lista, conteos, estados, Modo llamada y estadísticas del día) a los asignados al agente.
+  - Además `record()` y `convert()` rechazan un prospecto ajeno aunque se llame al servicio directamente.
+  - El controlador responde 404 y registra `prospect_access_denied`.
+- **Qué ve el agente:** solo «Mis llamadas» y «Modo llamada».
+  - No ve campana, buscador global, vistas, leads, tareas, reportes, configuración, actividad, campañas, exportaciones, importaciones ni «Reabrir».
+  - Los atajos de teclado quedan apagados.
+  - Un «Interesado» pasa al equipo como lead y el agente no puede abrirlo (403).
+
+**Protección de los datos**
+- **Teléfono enmascarado:** se ve como `+1 (469) •••-••34`.
+  - Con Vonage el agente llama sin ver nunca el número: lo marca el servidor.
+  - Sin Vonage pulsa **«Mostrar número»** (POST con CSRF). El número queda visible 10 minutos en su sesión.
+  - Solo funciona con su prospecto, con teléfono, sin «no llamar» y en horario de llamada del estado (8 a. m. a 9 p. m. local).
+  - Tiene topes por hora y por día (20 y 100 por defecto). Cada número visto queda en Actividad (`prospect_phone_reveal`).
+  - Al llegar al tope se bloquea y los administradores ven un aviso en la campana durante 24 h, con enlace a la actividad del agente.
+- **Correos:** el correo del prospecto nunca se muestra al agente (tampoco como placeholder).
+- **Búsqueda:** el agente no puede buscar por teléfono ni por correo, para que no pueda adivinarlos.
+- **Horario de acceso** (opcional, hora ET, apagado por defecto):
+  - Fuera de él no entra (el login lo explica).
+  - Si ya estaba dentro, su sesión se cierra en la siguiente petición (`caller_out_of_hours`).
+- **Desactivar a un agente:** sus sesiones dejan de valer y sus prospectos abiertos vuelven a la bolsa (`Callers::release`). Los convertidos y «no llamar» conservan el rastro.
+- **Registro:** todo lo que el agente hace o intenta queda en Actividad, en el grupo nuevo «Agentes de llamadas» (etiquetas en español): números vistos, accesos denegados, secciones no permitidas, fuera de horario, asignaciones y cambios de protección.
+
+**Administración**
+- **Configuración > Usuarios:**
+  - Al invitar se elige el **tipo de cuenta**, agente de llamadas o lector de NorthStar, con el mismo enlace de un solo uso y 2FA obligatorio.
+  - La lista muestra el tipo y los prospectos asignados.
+  - La tarjeta **«Protección de los datos frente a los agentes»** fija el enmascarado, los topes y el horario. Exige identidad confirmada, como el resto de la pestaña.
+  - Pedir otro rol por el formulario cae a lector: nunca crea un administrador.
+- **Prospectos (administrador):**
+  - Tarjeta **«Agentes de llamadas · hoy»** con, por agente: asignados abiertos, llamadas, conversaciones, interesados y números vistos.
+  - Formulario **Asignar**: N prospectos de la lista con los filtros actuales, repartidos por turnos entre los agentes elegidos y en el orden de la lista (primero los llamables y por prioridad). Opción «reasignar» para quitarlos a otro agente.
+  - **«Devolver a la bolsa»** cuando se filtra por un agente.
+  - Filtro **«Agente»** (incluido «Sin asignar») y el nombre del agente en cada fila.
+- «No llamar más» y los convertidos nunca se asignan.
+
+**Pruebas**
+- `57_agentes`, 77 casos: alcance, enmascarado, revelado con topes y aviso, horario, asignar, reasignar, devolver y liberar, invitación con rol, y por HTTP: lista sin teléfonos ni correos, 404 en ajenos, 403 en todo lo demás, lead convertido invisible y vista del administrador.
+- `39_security_o` añade la matriz del agente.
+- `Panel::login` sigue el aterrizaje del agente.
+
+**Verificación**
+- axe-core sin violaciones en la lista y el Modo llamada del agente y en Prospectos y Usuarios del administrador, en claro y oscuro a 1440 y 390 px, sin desborde.
+- De paso se corrigió `scrollable-region-focusable` en el guion del Modo llamada: ahora es una región enfocable.
+
+**Límites conocidos**
+- Nada impide copiar a mano lo que se ve en pantalla (razón social, USDOT o un número revelado). Por eso el número enmascarado, los topes y el registro, y por eso conviene Vonage.
+- No hay marca de agua por agente.
+- Las métricas por agente están en Prospectos (hoy); no hay una tabla por agente en Reportes.

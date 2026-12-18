@@ -32,7 +32,7 @@ final class InviteController extends Responder
         }
         $user = $found['user'];
         Session::start();
-        $vars = ['title' => 'Activar cuenta', 'csrf' => Session::csrf(), 'step' => 'form', 'invName' => (string) $user['name'], 'invEmail' => (string) $user['email'], 'token' => $token];
+        $vars = ['title' => 'Activar cuenta', 'csrf' => Session::csrf(), 'step' => 'form', 'invName' => (string) $user['name'], 'invEmail' => (string) $user['email'], 'invRole' => (string) $user['role'], 'token' => $token];
         if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') {
             self::html('invite', $vars);
         }
@@ -82,7 +82,7 @@ final class InviteController extends Responder
                 return false;
             }
             $n = Db::run(
-                "UPDATE users SET password_hash = ?, password_algo = ?, totp_secret = ?, totp_confirmed_at = ?, totp_last_step = NULL WHERE id = ? AND role = 'viewer' AND is_active = 1 AND totp_confirmed_at IS NULL",
+                "UPDATE users SET password_hash = ?, password_algo = ?, totp_secret = ?, totp_confirmed_at = ?, totp_last_step = NULL WHERE id = ? AND role IN ('viewer', 'caller') AND is_active = 1 AND totp_confirmed_at IS NULL",
                 [$p['hash'], $p['algo'], Crypto::encrypt((string) $p['secret']), Clock::now(), (int) $p['uid']]
             )->rowCount();
             if ($n !== 1) {

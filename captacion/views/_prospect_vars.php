@@ -20,3 +20,7 @@ use Captacion\Services\UsTimeZones;
     $replied = $open && !empty($r['email_replied_at']) && ($r['last_call_at'] === null || (string) $r['last_call_at'] < (string) $r['email_replied_at']);   // fase AT: respondió a un correo y aún no se le ha llamado
     $loc = trim(($r['city'] ? ucwords(strtolower((string) $r['city'])) . ', ' : '') . ($r['state'] ?? ''), ' ,') ?: '—';
     $prio = Prospects::priorityInfo($r, $now);
+    // fase BC: el agente ve el teléfono enmascarado salvo que lo haya revelado (10 min) o que el enmascarado esté apagado; el administrador lo ve siempre
+    $isAgent = !empty($isCallerView);
+    $showPhone = !$isAgent || !empty($seesPhones) || isset(($revealed ?? [])[$id]);
+    $phoneTxt = $r['phone'] === null ? '' : ($showPhone ? Fmt::phone($r['phone']) : \Captacion\Services\Callers::maskPhone($r['phone']));

@@ -23,7 +23,7 @@ ob_start();
               <?php foreach (ProspectScript::LANGS as $l => $ll): ?><button class="seg__i<?= $sl === $l ? ' is-on' : '' ?>" type="button" data-lang="<?= $e($l) ?>" aria-pressed="<?= $sl === $l ? 'true' : 'false' ?>"><?= $e($ll) ?></button><?php endforeach; ?>
             </div>
             <?php foreach (ProspectScript::LANGS as $l => $ll): ?>
-              <div class="pc__sc<?= $sl === $l ? ' is-on' : '' ?>" data-sc="<?= $e($l) ?>" lang="<?= $e($l) ?>"><?= ProspectScript::html($script[$l], $sv) ?></div>
+              <div class="pc__sc<?= $sl === $l ? ' is-on' : '' ?>" data-sc="<?= $e($l) ?>" lang="<?= $e($l) ?>" tabindex="0" role="region" aria-label="Guion en <?= $e(['en' => 'inglés', 'es' => 'español'][$l] ?? $l) ?>"><?= ProspectScript::html($script[$l], $sv) ?></div>
             <?php endforeach; ?>
           </details>
 <?php $scriptHtml = (string) ob_get_clean(); if (!$open) { $scriptHtml = ''; } ?>
@@ -35,15 +35,20 @@ ob_start();
             <?php elseif ($r['phone'] === null): ?>
               <span class="btn btn--secondary is-off" aria-disabled="true"><span class="btn__t">Llamar</span></span><span class="pc__local pc__local--off">Sin teléfono en FMCSA</span>
             <?php elseif ($tz['allowed'] && !empty($voice) && str_starts_with((string) $r['phone'], '+1')): ?>
-              <button class="btn btn--primary" type="button" data-vcall="<?= $e($id) ?>" data-sdk="<?= $e(\Captacion\Services\Vonage::SDK_URL) ?>" data-sri="<?= $e(\Captacion\Services\Vonage::SDK_SRI) ?>" aria-label="Llamar con Vonage a <?= $e($name) ?>, <?= $e(Fmt::phone($r['phone'])) ?>"><?= Ui::icon('phone') ?><span class="btn__t">Llamar con Vonage</span></button>
-              <span class="pc__num mono"><?= $e(Fmt::phone($r['phone'])) ?></span>
+              <button class="btn btn--primary" type="button" data-vcall="<?= $e($id) ?>" data-sdk="<?= $e(\Captacion\Services\Vonage::SDK_URL) ?>" data-sri="<?= $e(\Captacion\Services\Vonage::SDK_SRI) ?>" aria-label="Llamar con Vonage a <?= $e($name) ?>"><?= Ui::icon('phone') ?><span class="btn__t">Llamar con Vonage</span></button>
+              <span class="pc__num mono"><?= $e($phoneTxt) ?></span>
               <span class="pc__local">Allá son las <?= $e($tz['local_hm']) ?> <?= $e($tz['zone_label']) ?><?= $tz['multi'] ? ' · dos zonas horarias' : '' ?></span>
-              <a class="link pc__tel" href="tel:<?= $e($r['phone']) ?>">Desde mi teléfono</a>
+              <?php if ($showPhone): ?><a class="link pc__tel" href="tel:<?= $e($r['phone']) ?>">Desde mi teléfono</a><?php endif; ?>
               <div class="vcall" data-vcall-box hidden>
                 <span class="vcall__st" data-vcall-status role="status" aria-live="polite"></span><span class="vcall__t mono" data-vcall-timer></span>
                 <button class="btn btn--secondary btn--sm" type="button" data-vcall-mute aria-pressed="false">Silenciar</button>
                 <button class="btn btn--danger btn--sm" type="button" data-vcall-hang>Colgar</button>
               </div>
+            <?php elseif ($tz['allowed'] && !$showPhone): ?>
+              <form method="post" action="/prospectos/<?= $e($id) ?>/reveal"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="back" value="<?= $e($back) ?>">
+                <button class="btn btn--primary" type="submit" aria-label="Mostrar el número de <?= $e($name) ?> para llamar"><?= Ui::icon('eye') ?><span class="btn__t">Mostrar número</span></button></form>
+              <span class="pc__num mono"><?= $e($phoneTxt) ?></span>
+              <span class="pc__local">Allá son las <?= $e($tz['local_hm']) ?> <?= $e($tz['zone_label']) ?><?= $tz['multi'] ? ' · dos zonas horarias' : '' ?> · el número queda a la vista 10 minutos</span>
             <?php elseif ($tz['allowed']): ?>
               <a class="btn btn--primary" href="tel:<?= $e($r['phone']) ?>" aria-label="Llamar a <?= $e($name) ?>, <?= $e(Fmt::phone($r['phone'])) ?>"><?= Ui::icon('phone') ?><span class="btn__t">Llamar</span></a>
               <span class="pc__num mono"><?= $e(Fmt::phone($r['phone'])) ?></span>
@@ -51,7 +56,7 @@ ob_start();
             <?php else: ?>
               <span class="btn btn--secondary is-off" role="link" aria-disabled="true" title="<?= $e($tz['reason']) ?>"><span class="btn__t">Llamar</span></span>
               <span class="pc__local pc__local--off"><?= $tz['known'] ? 'Fuera de horario · allá son las ' . $e($tz['local_hm']) . ' ' . $e($tz['zone_label']) . ($tz['opens_in'] ? ' · abre en ' . $e(Fmt::dur((int) $tz['opens_in'])) : '') : 'Sin estado: no se sabe la hora local' ?></span>
-              <details class="pc__ph"><summary>Ver teléfono</summary><span class="mono"><?= $e(Fmt::phone($r['phone'])) ?></span></details>
+              <?php if ($showPhone): ?><details class="pc__ph"><summary>Ver teléfono</summary><span class="mono"><?= $e(Fmt::phone($r['phone'])) ?></span></details><?php else: ?><span class="pc__num mono"><?= $e($phoneTxt) ?></span><?php endif; ?>
             <?php endif; ?>
             <?php if (!$dnc && ($r['attempts'] > 0 || $nextLabel !== null)): ?>
               <p class="pc__att"><?= (int) $r['attempts'] > 0 ? 'Intentos sin respuesta: <b>' . $e($r['attempts']) . ' de ' . Prospects::maxAttempts() . '</b>' : '' ?><?= $nextLabel !== null ? ((int) $r['attempts'] > 0 ? ' · ' : '') . ((int) ($r['callback_exact'] ?? 0) === 1 ? 'Pidió que lo llamaran: ' : 'Siguiente intento: ') . '<b>' . $e($nextLabel) . '</b>' : '' ?></p>
@@ -76,7 +81,7 @@ ob_start();
               <div class="pc__qg">
                 <label class="field"><span>Contacto</span><input type="text" name="q[contact_name]" maxlength="80" autocomplete="off" value="<?= $e($q['contact_name'] ?? '') ?>" placeholder="Nombre de quien atendió"></label>
                 <label class="field"><span>Idioma que prefiere</span><select name="q[lang]"><option value="">Sin saber</option><?php foreach (Prospects::LANGS as $k => $l): ?><option value="<?= $e($k) ?>"<?= ($r['lang'] ?? '') === $k ? ' selected' : '' ?>><?= $e($l) ?></option><?php endforeach; ?></select></label>
-                <label class="field"><span>Correo que dio por teléfono</span><input type="email" name="q[email]" maxlength="190" autocomplete="off" value="<?= $e($q['email'] ?? '') ?>" placeholder="<?= $e($r['email'] ?? 'correo@ejemplo.com') ?>"></label>
+                <label class="field"><span>Correo que dio por teléfono</span><input type="email" name="q[email]" maxlength="190" autocomplete="off" value="<?= $e($q['email'] ?? '') ?>" placeholder="<?= $e($isAgent ? 'correo@ejemplo.com' : ($r['email'] ?? 'correo@ejemplo.com')) ?>"></label>
                 <label class="field"><span>Cuenta de Amazon Relay</span><select name="q[relay]"><option value="">Sin dato</option><?php foreach (Prospects::YESNO as $k => $l): ?><option value="<?= $e($k) ?>"<?= ($q['relay'] ?? '') === $k ? ' selected' : '' ?>><?= $e($l) ?></option><?php endforeach; ?></select></label>
                 <label class="field"><span>Ya tiene dispatcher</span><select name="q[dispatcher]"><option value="">Sin dato</option><?php foreach (Prospects::YESNO as $k => $l): ?><option value="<?= $e($k) ?>"<?= ($q['dispatcher'] ?? '') === $k ? ' selected' : '' ?>><?= $e($l) ?></option><?php endforeach; ?></select></label>
                 <label class="field"><span>Mejor horario</span><select name="q[best_time]"><option value="">Sin dato</option><?php foreach (Prospects::BEST as $k => $l): ?><option value="<?= $e($k) ?>"<?= ($q['best_time'] ?? '') === $k ? ' selected' : '' ?>><?= $e($l) ?></option><?php endforeach; ?></select></label>
@@ -105,7 +110,7 @@ ob_start();
             <?php if (($r['source'] ?? 'socrata') !== 'socrata'): ?><div><dt>Origen</dt><dd><?= $e(Prospects::SOURCES[$r['source']] ?? $r['source']) ?></dd></div><?php endif; ?>
             <?php if (isset(Prospects::LANGS[(string) ($r['lang'] ?? '')])): ?><div><dt>Idioma que prefiere</dt><dd><?= $e(Prospects::LANGS[$r['lang']]) ?></dd></div><?php endif; ?>
             <?php foreach (Prospects::qualRows($q) as [$k, $v]): ?><div><dt><?= $e($k) ?></dt><dd><?= $e($v) ?></dd></div><?php endforeach; ?>
-            <?php if ($r['email']): ?><div class="pc__mail"><dt>Correo en FMCSA</dt><dd class="mono"><?= $e($r['email']) ?></dd></div><?php endif; ?>
+            <?php if ($r['email'] && !$isAgent): ?><div class="pc__mail"><dt>Correo en FMCSA</dt><dd class="mono"><?= $e($r['email']) ?></dd></div><?php endif; ?>
             <?php if (!empty($r['email_opt_out_at'])): ?><div class="pc__mail"><dt>Correos</dt><dd>Se dio de baja el <?= $e(Fmt::date((string) $r['email_opt_out_at'])) ?></dd></div>
             <?php elseif (isset($mailed[$id])): ?><div class="pc__mail"><dt>Último correo en lote</dt><dd><?= $e(Fmt::date($mailed[$id]['sent_at'])) ?> · <?= $e($mailed[$id]['name']) ?><small><?= !empty($mailed[$id]['replied']) ? 'Respondió' : (!empty($mailed[$id]['clicked']) ? 'Hizo clic en un enlace' : ($mailed[$id]['opened'] ? 'Lo abrió' : 'Sin abrir todavía')) ?></small></dd></div><?php endif; ?>
             <?php if (isset($vlast[$id])): $vl = $vlast[$id]; ?><div><dt>Última llamada por Vonage</dt><dd><?= $e(Fmt::date((string) $vl['created_at'])) ?> · <?= $vl['answered_at'] !== null ? 'contestó' . ((int) $vl['duration'] > 0 ? ' · ' . $e(Fmt::dur((int) $vl['duration'])) : '') : $e(mb_strtolower(\Captacion\Services\Vonage::STATUS_LABELS[$vl['status']] ?? $vl['status'])) ?></dd></div><?php endif; ?>
@@ -114,12 +119,12 @@ ob_start();
           <?php if (!$dnc): ?>
           <div class="pc__f">
             <?php if ($conv): ?>
-              <a class="btn btn--secondary btn--sm" href="/leads/<?= $e($r['converted_lead_id']) ?>">Ver lead #<?= $e($r['converted_lead_id']) ?></a>
+              <?php if ($isAgent): ?><span class="muted"><?= Ui::icon('check-circle') ?>Pasó al equipo como lead</span><?php else: ?><a class="btn btn--secondary btn--sm" href="/leads/<?= $e($r['converted_lead_id']) ?>">Ver lead #<?= $e($r['converted_lead_id']) ?></a><?php endif; ?>
             <?php else: ?>
               <form method="post" action="/prospectos/<?= $e($id) ?>/convert"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="back" value="<?= $e($back) ?>">
                 <button class="btn btn--secondary btn--sm" type="submit"<?= $r['status'] !== 'interested' ? ' data-confirm-title="¿Convertir en lead?" data-confirm-label="Convertir" data-confirm="¿Convertir a «' . $e($name) . '» en lead? Se crea en «Contactado», sin consentimiento de mensajes y sin alertas."' : '' ?>><?= Ui::icon('user-plus') ?>Convertir en lead</button></form>
             <?php endif; ?>
-            <?php if ($closed && !$conv): ?>
+            <?php if ($closed && !$conv && !$isAgent): ?>
               <form method="post" action="/prospectos/<?= $e($id) ?>/reopen"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="back" value="<?= $e($back) ?>"><button class="btn btn--ghost btn--sm" type="submit"><?= Ui::icon('refresh') ?>Reabrir</button></form>
             <?php endif; ?>
           </div>

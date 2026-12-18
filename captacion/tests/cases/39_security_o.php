@@ -128,6 +128,40 @@ return static function (array $ctx): void {
     T::ok(!$badV, 'lector, ' . count($samples) . ' rutas por GET: solo /resultados e /informes entregan contenido' . ($badV ? ': ' . implode('; ', $badV) : ''));
     T::ok(!$badVP, 'lector, POST con CSRF válido (formulario y JSON): ninguna escribe' . ($badVP ? ': ' . implode('; ', $badVP) : ''));
 
+    // ------------------------------------------------------------------ Matriz: agente de llamadas (fase BC; cuenta caller real, con 2FA y sin prospectos asignados)
+    $cUser = Panel::user('caller');
+    $caller = $panel->another();
+    T::ok($caller->login($cUser['email']), 'login del agente de llamadas');
+    $callerOk = ['/prospectos', '/login', '/logout', '/c/' . $token40, '/invite/' . $hex64, '/u/' . $tok20, '/o/' . $tok20, '/r/' . $tok20];
+    $badC = [];
+    $badCP = [];
+    foreach ($samples as $path) {
+        $r = $caller->get($path);
+        $loc = Infra::header($r, 'location');
+        $denied = in_array($r['status'], [403, 404, 405, 401], true) || ($r['status'] === 303 && in_array($loc, ['/login', '/prospectos'], true));
+        if (in_array($path, $callerOk, true)) {
+            $denied = $r['status'] < 500;
+        }
+        if ($path === '/') {
+            $denied = $r['status'] === 303 && $loc === '/prospectos';
+        }
+        if (!$denied) {
+            $badC[] = "GET $path -> {$r['status']}";
+        }
+        if (!in_array($path, $callerOk, true)) {
+            $rp = $caller->post($path, ['_csrf' => $caller->csrf, 'id' => '1']);
+            if (!in_array($rp['status'], [403, 404, 405, 401], true) && !($rp['status'] === 303 && in_array(Infra::header($rp, 'location'), ['/prospectos', '/login'], true))) {
+                $badCP[] = "POST $path -> {$rp['status']}";
+            }
+            $rj = $caller->ajax($path, ['x' => 1]);
+            if (!in_array($rj['status'], [403, 404, 405, 401, 303], true)) {
+                $badCP[] = "POST(json) $path -> {$rj['status']}";
+            }
+        }
+    }
+    T::ok(!$badC, 'agente, ' . count($samples) . ' rutas por GET: solo /prospectos (lo suyo) entrega contenido; «/» lleva a /prospectos' . ($badC ? ': ' . implode('; ', $badC) : ''));
+    T::ok(!$badCP, 'agente, POST con CSRF válido (formulario y JSON): nada fuera de sus prospectos escribe' . ($badCP ? ': ' . implode('; ', $badCP) : ''));
+
     // ------------------------------------------------------------------ Administrador: las rutas de muestra existen y responden sin error de servidor
     $bad5 = [];
     foreach ($samples as $path) {

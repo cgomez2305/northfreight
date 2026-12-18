@@ -84,28 +84,24 @@ final class VonageController extends Responder
         self::json(['ok' => true]);
     }
 
-    /** POST /ajax/vonage/start {prospect_id} (solo administradores, CSRF). */
+    /** POST /ajax/vonage/start {prospect_id} (administradores y agentes de llamadas, CSRF). Un agente solo llama a sus prospectos asignados (fase BC). */
     public static function start(): never
     {
-        [$user, $body] = self::jsonPost(1024);
-        self::requireAdminJson($user);
-        $r = Vonage::start($user, (int) ($body['prospect_id'] ?? 0));
+        [$user, $body] = self::jsonPost(1024, false, true);
+        $pid = (int) ($body['prospect_id'] ?? 0);
+        if (!\Captacion\Services\Prospects::canAct($user, $pid)) {
+            \Captacion\Services\ActivityLog::record('prospect_access_denied', (int) $user['id'], 'prospect', $pid, ['accion' => 'vonage']);
+            self::json(['ok' => false, 'error' => 'forbidden'], 403);
+        }
+        $r = Vonage::start($user, $pid);
         self::json($r, $r['ok'] ? 200 : 422);
     }
 
     /** POST /ajax/vonage/call {id}: estado de una llamada del propio agente. */
     public static function call(): never
     {
-        [$user, $body] = self::jsonPost(512);
-        self::requireAdminJson($user);
+        [$user, $body] = self::jsonPost(512, false, true);   // estado de SUS llamadas (Vonage::status filtra por usuario)
         $s = Vonage::status((int) ($body['id'] ?? 0), (int) $user['id']);
         self::json($s !== null ? ['ok' => true] + $s : ['ok' => false], $s !== null ? 200 : 404);
-    }
-
-    private static function requireAdminJson(array $user): void
-    {
-        if (($user['role'] ?? '') !== 'admin') {
-            self::json(['ok' => false, 'error' => 'forbidden'], 403);
-        }
     }
 }

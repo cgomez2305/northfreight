@@ -90,8 +90,9 @@ final class Panel
         }
         $r = $this->get('/');
         $this->csrf = $this->csrfOf($r['body']);
-        if ($this->csrf === '' && $r['status'] === 303) {   // el lector aterriza en /resultados
-            $this->csrf = $this->csrfOf($this->get('/resultados')['body']);
+        if ($this->csrf === '' && $r['status'] === 303) {   // el lector aterriza en /resultados y el agente (fase BC) en /prospectos
+            $loc = Infra::header($r, 'location');
+            $this->csrf = $this->csrfOf($this->get(str_starts_with($loc, '/') ? $loc : '/resultados')['body']);
         }
         return $this->csrf !== '';
     }

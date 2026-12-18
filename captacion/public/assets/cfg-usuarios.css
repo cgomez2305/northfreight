@@ -4,7 +4,8 @@
 .who>span:not(.av){display:flex;flex-direction:column;min-width:0}
 .who b,.tbl--dash .who>span:not(.av){font-weight:500}
 .who small{color:var(--ink-3);font-weight:400;font-size:12px}
-.us-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px;align-items:end}
+.us-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr) auto;gap:12px;align-items:end}
+.us-grid--4{grid-template-columns:repeat(3,minmax(0,1fr))}
 .tbl--users .c-act{white-space:nowrap;text-align:right}
 .tbl--users .c-act .inl{margin-left:6px}
 .en-once{background:var(--warn-bg);border-color:transparent}

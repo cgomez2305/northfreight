@@ -9,6 +9,8 @@ use Captacion\Clock;
 use Captacion\Db;
 use Captacion\Middleware\SecurityHeaders;
 use Captacion\Models\User;
+use Captacion\Services\ActivityLog;
+use Captacion\Services\Callers;
 use Captacion\Services\Commands;
 use Captacion\Services\LeadQuery;
 use Captacion\Services\Notifications;
@@ -42,8 +44,10 @@ abstract class Responder
      * Usuario autenticado (2FA completo) o redireccion a /login.
      * AUTORIZACION POR ROL, DENEGADA POR DEFECTO: una cuenta `viewer` (el lector de NorthStar) solo entra donde el controlador lo declara con $viewerOk = true
      * (/resultados e /informes). En cualquier otra ruta recibe 403 sin ningun dato. Un controlador nuevo que llame a user() sin mas queda cerrado para el lector.
+     * Fase BC: lo mismo para `caller` (agente de llamadas en frío) con $callerOk: solo /prospectos (sus prospectos asignados) y las llamadas por Vonage.
+     * Para el agente además: fuera de su horario de acceso la sesión se cierra, y Prospects::scope() limita TODAS las consultas de prospectos a los suyos.
      */
-    protected static function user(bool $viewerOk = false): array
+    protected static function user(bool $viewerOk = false, bool $callerOk = false): array
     {
         Session::start();
         $uid = Session::userId();
@@ -57,12 +61,40 @@ abstract class Responder
         if (($user['role'] ?? '') === 'viewer' && !$viewerOk) {
             self::errorPage('Sin permiso', 'Sin permiso', 'Tu cuenta solo puede ver los resultados y los informes.', 403);
         }
+        if (($user['role'] ?? '') === 'caller') {
+            self::callerGate($user, false);
+            if (!$callerOk) {
+                if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'GET' && (parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/') === '/') {
+                    self::redirect('/prospectos');   // el inicio de un agente es su lista de llamadas
+                }
+                self::errorPage('Sin permiso', 'Sin permiso', 'Tu cuenta de agente solo puede trabajar los prospectos que tienes asignados.', 403);
+            }
+        }
         LeadQuery::forUser((int) $user['id']);   // AM: «Mis leads» (rs=me) necesita saber quién mira
         return $user;
     }
 
+    /**
+     * Fase BC: comprobaciones de un agente en CADA petición: horario de acceso (si está activado, fuera de él se cierra la sesión) y alcance de los prospectos.
+     * Se registra en la actividad el primer intento fuera de horario de cada sesión.
+     */
+    private static function callerGate(array $user, bool $json): void
+    {
+        if (!Callers::withinHours(Clock::time())) {
+            ActivityLog::record('caller_out_of_hours', (int) $user['id'], 'user', (int) $user['id']);
+            Session::destroy();
+            if ($json) {
+                self::json(['ok' => false, 'error' => 'out_of_hours'], 401);
+            }
+            Session::start();
+            $_SESSION['notice'] = Callers::hoursMessage();
+            self::redirect('/login');
+        }
+        Prospects::scope((int) $user['id']);
+    }
+
     /** Igual que user() pero para endpoints JSON: 401 en vez de redirigir y 403 para el lector. */
-    protected static function userJson(bool $viewerOk = false): array
+    protected static function userJson(bool $viewerOk = false, bool $callerOk = false): array
     {
         Session::start();
         $uid = Session::userId();
@@ -72,6 +104,12 @@ abstract class Responder
         }
         if (($user['role'] ?? '') === 'viewer' && !$viewerOk) {
             self::json(['ok' => false, 'error' => 'forbidden'], 403);
+        }
+        if (($user['role'] ?? '') === 'caller') {
+            self::callerGate($user, true);
+            if (!$callerOk) {
+                self::json(['ok' => false, 'error' => 'forbidden'], 403);
+            }
         }
         LeadQuery::forUser((int) $user['id']);
         return $user;
@@ -112,7 +150,8 @@ abstract class Responder
      */
     protected static function page(string $view, array $user, string $active, array $crumbs, array $vars = [], int $status = 200): never
     {
-        $viewer = ($user['role'] ?? '') === 'viewer';
+        $caller = ($user['role'] ?? '') === 'caller';
+        $viewer = ($user['role'] ?? '') === 'viewer' || $caller;   // fase BC: el agente tampoco ve campana, buscador, vistas ni contadores de leads
         $uid = (int) $user['id'];
         $views = $viewer ? [] : SavedViews::sidebar($uid);
         // El lector de NorthStar no ve campana, atajos de leads, buscador ni contadores: nada que se parezca a un lead.
@@ -120,7 +159,7 @@ abstract class Responder
         $hot = $viewer ? 0 : (int) Db::value("SELECT COUNT(*) FROM leads WHERE deleted_at IS NULL AND temperature = 'hot' AND first_contact_at IS NULL AND stage = 'new'");
         self::html($view, $vars + [
             'shell' => true, 'user' => $user, 'csrf' => Session::csrf(), 'active' => $active, 'crumbs' => $crumbs, 'bell' => $notes,
-            'unread' => Notifications::unread($notes), 'hotBadge' => $hot, 'overdueBadge' => $viewer ? 0 : Tasks::overdueCount(), 'isAdmin' => ($user['role'] ?? '') === 'admin', 'isViewer' => $viewer, 'followBadge' => ($user['role'] ?? '') === 'admin' ? Prospects::followupsDue(Clock::time())['n'] : 0, 'bonusBadge' => ($user['role'] ?? '') === 'admin' ? Referrals::pendingApproval() : 0, 'refOn' => Referrals::enabled(), 'flash' => self::takeFlash(),
+            'unread' => Notifications::unread($notes), 'hotBadge' => $hot, 'overdueBadge' => $viewer ? 0 : Tasks::overdueCount(), 'isAdmin' => ($user['role'] ?? '') === 'admin', 'isViewer' => $viewer && !$caller, 'isCaller' => $caller, 'isRestricted' => $viewer, 'followBadge' => ($user['role'] ?? '') === 'admin' ? Prospects::followupsDue(Clock::time())['n'] : 0, 'bonusBadge' => ($user['role'] ?? '') === 'admin' ? Referrals::pendingApproval() : 0, 'refOn' => Referrals::enabled(), 'flash' => self::takeFlash(),
             'sysOk' => !array_filter($notes, static fn($n) => in_array($n['kind'], ['bad', 'warn'], true)),
             'prefs' => Prefs::all($uid), 'navViews' => $views, 'cmds' => $viewer ? [] : Commands::forUser($user, array_map(static fn($v) => $v + ['href' => SavedViews::href($v)], [...SavedViews::system(), ...SavedViews::mine($uid)])),
         ], $status);
@@ -142,7 +181,8 @@ abstract class Responder
             }
             if ($user !== null) {
                 $viewer = ($user['role'] ?? '') === 'viewer';
-                self::page('message_shell', $user, '', [[$heading, null]], ['title' => $title, 'heading' => $heading, 'text' => $text, 'backHref' => $viewer ? '/resultados' : '/', 'backText' => $viewer ? 'Volver a resultados' : 'Volver al panel'], $status);
+                $caller = ($user['role'] ?? '') === 'caller';
+                self::page('message_shell', $user, '', [[$heading, null]], ['title' => $title, 'heading' => $heading, 'text' => $text, 'backHref' => $viewer ? '/resultados' : ($caller ? '/prospectos' : '/'), 'backText' => $viewer ? 'Volver a resultados' : ($caller ? 'Volver a mis llamadas' : 'Volver al panel')], $status);
             }
         } catch (\Throwable) {
             // sin shell: tarjeta simple
@@ -171,12 +211,12 @@ abstract class Responder
      * Endpoint JSON con escritura: POST, sesion, CSRF en X-CSRF-Token y cuerpo JSON de hasta 4 KB (o $max).
      * @return array{0:array,1:array} [usuario, cuerpo]
      */
-    protected static function jsonPost(int $max = 4096, bool $viewerOk = false): array
+    protected static function jsonPost(int $max = 4096, bool $viewerOk = false, bool $callerOk = false): array
     {
         if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') {
             self::json(['ok' => false, 'error' => 'method'], 405, ['Allow: POST']);
         }
-        $user = self::userJson($viewerOk);
+        $user = self::userJson($viewerOk, $callerOk);
         if (!Session::checkCsrf($_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) {
             self::json(['ok' => false, 'error' => 'csrf'], 403);
         }

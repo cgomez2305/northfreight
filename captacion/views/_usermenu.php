@@ -16,7 +16,7 @@ $tp = $prefs['theme'] ?? 'auto';
     <?php endforeach; ?>
   </div>
 </div>
-<?php if (empty($isViewer)): $kon = ($prefs['keys'] ?? 'on') !== 'off'; ?>
+<?php if (empty($isRestricted)): $kon = ($prefs['keys'] ?? 'on') !== 'off'; ?>
 <div class="dd__grp">
   <a class="dd__item" href="/#cola"><span class="dd__ic" aria-hidden="true"><i class="dot<?= !empty($sysOk) ? ' is-ok' : '' ?>"></i></span><span class="dd__sw-t">Estado del sistema</span><span class="dd__state"><?= !empty($sysOk) ? 'Al día' : 'Revisar' ?></span></a>
   <button class="dd__item" type="button" data-keys><?= Ui::icon('keyboard') ?><span class="dd__sw-t">Atajos de teclado</span><kbd>?</kbd></button>

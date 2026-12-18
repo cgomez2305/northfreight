@@ -82,6 +82,7 @@ final class ConfigController extends Responder
             'users/reset'         => self::usersAction($user, 'reset'),
             'users/deactivate'    => self::usersAction($user, 'deactivate'),
             'users/activate'      => self::usersAction($user, 'activate'),
+            'users/callers'       => self::callersSave($user),
             'prospects/save'      => self::prospectsSave($user),
             'prospects/window'    => self::prospectsWindow($user),
             'prospects/calls'     => self::prospectsCalls($user),   // fase AU
@@ -163,7 +164,7 @@ final class ConfigController extends Responder
             'copias'        => Backup::pageVars(),
             'entrega'       => ['hand' => Handoff::config(), 'handView' => Handoff::overview(), 'handTargets' => Handoff::targets(), 'once' => self::takeOnce()],
             'correo'        => ['mail' => Sequences::mailSettings(), 'mailWarn' => Sequences::warnings(), 'canDeliver' => Mailer::canDeliver(), 'smtpSet' => Mailer::smtpConfigured(), 'mailFrom' => Mailer::fromAddress()],
-            'usuarios'      => ['viewers' => Invites::viewers(), 'once' => self::takeOnce(), 'inviteForm' => ['name' => '', 'email' => '']],
+            'usuarios'      => ['viewers' => Invites::viewers(), 'once' => self::takeOnce(), 'inviteForm' => ['name' => '', 'email' => '', 'role' => 'caller'], 'callersCfg' => \Captacion\Services\Callers::config(), 'callerBoard' => \Captacion\Services\Callers::board(\Captacion\Clock::time())],
             'canales'       => ['meta' => MetaLeads::config(), 'metaTargets' => MetaLeads::TARGETS, 'metaDefaults' => MetaLeads::DEFAULT_MAP, 'cal' => Appointments::config(), 'tw' => SmsInbound::config(), 'n8n' => N8nBridge::config(),
                 'steps' => N8nBridge::STEP_LABELS, 'profiles' => Catalog::PROFILES, 'urls' => ['meta' => Webhook::url('meta'), 'calcom' => Webhook::url('calcom'), 'twilio' => Webhook::url('twilio'), 'n8n' => Webhook::url('n8n')]],
             'reglas'        => ReglasController::tabVars(),
@@ -696,14 +697,28 @@ final class ConfigController extends Responder
         $back = self::guardPost('usuarios');
         $name = is_string($_POST['name'] ?? null) ? $_POST['name'] : '';
         $email = is_string($_POST['email'] ?? null) ? $_POST['email'] : '';
-        $r = Invites::invite($name, $email, (int) $user['id']);
+        $role = is_string($_POST['role'] ?? null) && isset(Invites::ROLES[$_POST['role']]) ? $_POST['role'] : 'viewer';
+        $r = Invites::invite($name, $email, (int) $user['id'], $role);
         if (!$r['ok']) {
             self::flash(false, 'Revisa los campos marcados. No se creó ninguna cuenta.');
-            self::index($user, ['inviteForm' => ['name' => mb_substr($name, 0, 120), 'email' => mb_substr($email, 0, 190)], 'errors' => $r['errors']], 422, 'usuarios');
+            self::index($user, ['inviteForm' => ['name' => mb_substr($name, 0, 120), 'email' => mb_substr($email, 0, 190), 'role' => $role], 'errors' => $r['errors']], 422, 'usuarios');
         }
         $_SESSION['cfg_once'] = ['kind' => 'link', 'value' => $r['link'], 'name' => mb_substr(trim($name), 0, 120), 'ttl' => '48 horas'];
-        self::flash(true, 'Cuenta de lector creada. Copia el enlace de invitación ahora: no se vuelve a mostrar.');
+        self::flash(true, ($role === 'caller' ? 'Cuenta de agente de llamadas creada. Después asígnale prospectos desde Prospectos.' : 'Cuenta de lector creada.') . ' Copia el enlace de invitación ahora: no se vuelve a mostrar.');
         self::redirect($back);
+    }
+
+    /** Fase BC: protección de los datos frente a los agentes (enmascarado, topes de números revelados, horario de acceso). Exige confirmación reciente como el resto de la pestaña. */
+    private static function callersSave(array $user): never
+    {
+        $back = self::guardPost('usuarios');
+        $r = \Captacion\Services\Callers::save($_POST, (int) $user['id']);
+        if (!$r['ok']) {
+            self::flash(false, $r['msg']);
+            self::index($user, ['callersForm' => $_POST, 'callerErrors' => $r['errors']], 422, 'usuarios');
+        }
+        self::flash(true, $r['msg']);
+        self::redirect($back . '#us-p');
     }
 
     private static function usersAction(array $user, string $action): never
