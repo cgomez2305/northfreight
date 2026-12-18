@@ -147,8 +147,9 @@ final class ProspectMail
     public static function segmentLabel(array $seg): string
     {
         $p = [];
-        $p[] = $seg['fl'] !== '' ? 'Flota: ' . (Prospects::FLEETS[$seg['fl']] ?? $seg['fl']) : 'Cualquier flota';
-        $p[] = $seg['us'] !== '' ? 'Estado: ' . $seg['us'] : 'Todos los estados';
+        // Fase BB: flota y estado admiten varios valores separados por comas.
+        $p[] = $seg['fl'] !== '' ? 'Flota: ' . implode(', ', array_map(static fn(string $k): string => Prospects::FLEETS[$k] ?? $k, explode(',', (string) $seg['fl']))) : 'Cualquier flota';
+        $p[] = $seg['us'] !== '' ? (str_contains((string) $seg['us'], ',') ? 'Estados: ' : 'Estado: ') . str_replace(',', ', ', (string) $seg['us']) : 'Todos los estados';
         if ((int) $seg['ag'] > 0) {
             $p[] = 'Autoridad: ' . (Prospects::AGES[(int) $seg['ag']] ?? '');
         }
@@ -427,8 +428,8 @@ final class ProspectMail
     public static function sample(array $seg, int $now): array
     {
         $a = self::audience($seg, $now, 1);
-        return $a['rows'][0] ?? ['id' => 0, 'legal_name' => 'SAMPLE TRUCKING LLC', 'dba' => null, 'email' => 'carrier@example.com', 'state' => $seg['us'] !== '' ? $seg['us'] : 'TX', 'city' => 'DALLAS',
-            'fleet_size' => $seg['fl'] === '6+' ? 8 : ($seg['fl'] === '2-5' ? 3 : 1), 'usdot' => '0000000'];
+        return $a['rows'][0] ?? ['id' => 0, 'legal_name' => 'SAMPLE TRUCKING LLC', 'dba' => null, 'email' => 'carrier@example.com', 'state' => $seg['us'] !== '' ? explode(',', (string) $seg['us'])[0] : 'TX', 'city' => 'DALLAS',
+            'fleet_size' => ['6+' => 8, '2-5' => 3][explode(',', (string) $seg['fl'])[0]] ?? 1, 'usdot' => '0000000'];
     }
 
     // --- Prueba y lanzamiento --------------------------------------------------------------------------------------------------------

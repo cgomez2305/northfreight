@@ -57,9 +57,11 @@ $filtered = count($f) > 0;
 </form>
 </div>
 <?php
+$each = static fn(string $v, callable $fn): string => implode(', ', array_map(static fn($x) => (string) $fn($x), explode(',', $v)));   // fase BB: filtros de varias opciones
 $chipLabels = [
-    't' => static fn($v) => 'Temperatura: ' . Catalog::label(Catalog::TEMPS, $v), 'pf' => static fn($v) => 'Perfil: ' . Catalog::label(Catalog::PROFILES, $v), 'src' => static fn($v) => 'Fuente: ' . Catalog::source($v),
-    'eq' => static fn($v) => 'Equipo: ' . Catalog::label(Catalog::EQUIPMENT, $v), 'us' => static fn($v) => 'Estado: ' . $v, 'lg' => static fn($v) => 'Idioma: ' . Catalog::label(Catalog::LANGS, $v),
+    't' => static fn($v) => 'Temperatura: ' . $each($v, static fn($x) => Catalog::label(Catalog::TEMPS, $x)), 'pf' => static fn($v) => 'Perfil: ' . $each($v, static fn($x) => Catalog::label(Catalog::PROFILES, $x)),
+    'src' => static fn($v) => 'Fuente: ' . $each($v, [Catalog::class, 'source']), 'st' => static fn($v) => 'Etapa: ' . $each($v, [Catalog::class, 'stageAny']),
+    'eq' => static fn($v) => 'Equipo: ' . $each($v, static fn($x) => Catalog::label(Catalog::EQUIPMENT, $x)), 'us' => static fn($v) => 'Estado: ' . str_replace(',', ', ', (string) $v), 'lg' => static fn($v) => 'Idioma: ' . $each($v, static fn($x) => Catalog::label(Catalog::LANGS, $x)),
     'from' => static fn($v) => 'Desde: ' . $v, 'to' => static fn($v) => 'Hasta: ' . $v, 'q' => static fn($v) => 'Texto: «' . $v . '»', 'ct' => static fn() => 'Sin contactar', 'fl' => static fn() => 'FMCSA pendiente',
     'nt' => static fn() => 'Sin tarea abierta', 'op' => static fn() => 'Solo abiertos', 'hs' => static fn() => 'Presentados sin respuesta', 'sla' => static fn() => 'SLA vencido', 'rs' => static fn($v) => 'Responsable: ' . ($v === 'me' ? 'yo' : ($v === 'none' ? 'sin asignar' : 'otra persona')),
 ];

@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Captacion\Controllers;
 
+use Captacion\Services\Export;
 use Captacion\Services\ActivityLog;
 use Captacion\Services\Reports;
 
@@ -41,6 +42,10 @@ final class ReportesController extends Responder
     {
         self::requirePost('/reportes');
         $table = is_string($_POST['table'] ?? null) ? $_POST['table'] : '';
+        $fmt = Export::fmt($_POST['fmt'] ?? $_GET['fmt'] ?? null);
+        if ($table === 'todo' && $fmt !== 'csv') {   // fase BB: el reporte completo, una hoja (o una clave JSON) por tabla, más el resumen del periodo
+            self::exportAll($user, $fmt);
+        }
         if (!isset(Reports::TABLES[$table])) {
             self::flash(false, 'Esa tabla no existe.');
             self::redirect('/reportes');
@@ -50,7 +55,28 @@ final class ReportesController extends Responder
         if ($table === 'responsables') {
             $m['assignees'] = Reports::byAssignee($r['from'], $r['to']);
         }
-        ActivityLog::record('report_export', (int) $user['id'], 'report', null, ['table' => $table, 'range' => $r['key'], 'from' => $r['from_in'], 'to' => $r['to_in'], 'rows' => count(Reports::table($table, $m)['rows'])]);
-        self::download('reporte-' . $table . '-' . $r['from_in'] . '_' . $r['to_in'] . '.csv', 'text/csv; charset=utf-8', Reports::csv($table, $m));
+        $t = Reports::table($table, $m);
+        ActivityLog::record('report_export', (int) $user['id'], 'report', null, ['table' => $table, 'range' => $r['key'], 'from' => $r['from_in'], 'to' => $r['to_in'], 'rows' => count($t['rows']), 'fmt' => $fmt]);
+        self::sendExport(Export::file($fmt, 'reporte-' . $table . '-' . $r['from_in'] . '_' . $r['to_in'], [['name' => Reports::TABLES[$table], 'header' => $t['header'], 'rows' => $t['rows']]], [
+            'title' => 'Reporte · ' . Reports::TABLES[$table], 'filters' => [['Periodo', $r['label']], ['Desde', $r['from_in']], ['Hasta', $r['to_in']]],
+        ]));
+    }
+
+    /** Reporte completo del periodo en Excel o JSON: todas las tablas de Reports::TABLES, cada una en su hoja. */
+    private static function exportAll(array $user, string $fmt): never
+    {
+        $r = Reports::resolve($_POST);
+        $m = Reports::compute($r['from'], $r['to']);
+        $m['assignees'] = Reports::byAssignee($r['from'], $r['to']);
+        $tables = [];
+        foreach (Reports::TABLES as $key => $label) {
+            $t = Reports::table($key, $m);
+            $tables[] = ['name' => $label, 'header' => $t['header'], 'rows' => $t['rows']];
+        }
+        ActivityLog::record('report_export', (int) $user['id'], 'report', null, ['table' => 'todo', 'range' => $r['key'], 'from' => $r['from_in'], 'to' => $r['to_in'], 'rows' => array_sum(array_map(static fn($t) => count($t['rows']), $tables)), 'fmt' => $fmt]);
+        self::sendExport(Export::file($fmt, 'reporte-completo-' . $r['from_in'] . '_' . $r['to_in'], $tables, [
+            'title' => 'Reporte · ' . $r['label'], 'filters' => [['Periodo', $r['label']], ['Desde', $r['from_in']], ['Hasta', $r['to_in']]],
+            'notes' => [['Leads recibidos', (int) ($m['received'] ?? 0)], ['Calificados', (int) ($m['qualified'] ?? 0)], ['Presentados', (int) ($m['presented'] ?? 0)], ['Firmados', (int) ($m['signed'] ?? 0)]],
+        ]));
     }
 }

@@ -28,37 +28,52 @@ final class Csv
     /** Cuerpo completo del CSV de leads. @param list<array> $rows filas de LeadQuery::exportRows */
     public static function leads(array $rows): string
     {
-        $out = "\xEF\xBB\xBF" . self::line([
+        $t = self::leadsTable($rows);
+        return Export::csv($t['header'], $t['rows']);
+    }
+
+    /** Tabla de leads (encabezado y filas) que comparten el CSV, el Excel y el JSON (fase BB). @return array{header:list<string>,rows:list<list<mixed>>} */
+    public static function leadsTable(array $rows): array
+    {
+        $t = ['header' => [
             'ID', 'Recibido (' . Fmt::zone() . ')', 'Nombre', 'Perfil', 'Teléfono', 'Correo', 'Estado', 'Idioma', 'Equipo', 'Camiones', 'Años de experiencia', 'USDOT',
             'Puntuación', 'Temperatura', 'Etapa', 'Motivo de pérdida', 'Fuente', 'Página de llegada', 'Primer contacto (' . Fmt::zone() . ')',
-        ]);
+        ], 'rows' => []];
         foreach ($rows as $r) {
-            $out .= self::line([
+            $t['rows'][] = [
                 $r['id'], Fmt::et((string) $r['created_at'])?->format('Y-m-d H:i') ?? '', Fmt::name($r), Catalog::label(Catalog::PROFILES, $r['profile']),
-                $r['phone_e164'], $r['email'], $r['state'], Catalog::label(Catalog::LANGS, $r['language']), \Captacion\Db::decode($r['equipment_types']),
+                $r['phone_e164'], $r['email'], $r['state'], Catalog::label(Catalog::LANGS, $r['language']),
+                array_map(static fn($x) => Catalog::label(Catalog::EQUIPMENT, (string) $x), (array) (\Captacion\Db::decode($r['equipment_types']) ?? [])),   // fase BB: nombres legibles (antes iban los códigos dry-van, power-only…)
                 $r['truck_count'], $r['years_experience'], $r['usdot'], $r['score'], Catalog::label(Catalog::TEMPS, $r['temperature']), Catalog::stageAny($r['stage']),
                 $r['lost_reason'] !== null ? Catalog::label(Catalog::LOSS_REASONS, $r['lost_reason']) : '', Catalog::source($r['source']), $r['landing_page'],
                 $r['first_contact_at'] !== null ? (Fmt::et((string) $r['first_contact_at'])?->format('Y-m-d H:i') ?? '') : '',
-            ]);
+            ];
         }
-        return $out;
+        return $t;
     }
 
     /** CSV de la lista de prospectos FMCSA. @param list<array> $rows filas de Prospects::exportRows */
     public static function prospects(array $rows, int $now): string
     {
-        $out = "\xEF\xBB\xBF" . self::line([
+        $t = self::prospectsTable($rows);
+        return Export::csv($t['header'], $t['rows']);
+    }
+
+    /** Tabla de prospectos para CSV, Excel y JSON. @return array{header:list<string>,rows:list<list<mixed>>} */
+    public static function prospectsTable(array $rows): array
+    {
+        $t = ['header' => [
             'USDOT', 'MC', 'Razón social', 'DBA', 'Teléfono', 'Correo en FMCSA', 'Estado', 'Ciudad', 'Autoridad concedida', 'Unidades', 'Conductores', 'Carga declarada', 'Estado en la lista',
             'Intentos sin respuesta', 'Último resultado', 'Último intento (' . Fmt::zone() . ')', 'Siguiente intento (' . Fmt::zone() . ')', 'Lead',
-        ]);
+        ], 'rows' => []];
         foreach ($rows as $r) {
-            $out .= self::line([
+            $t['rows'][] = [
                 $r['usdot'], $r['mc_number'], $r['legal_name'], $r['dba'], $r['phone'], $r['email'], $r['state'], $r['city'], $r['authority_granted_at'], $r['fleet_size'], $r['drivers'],
                 \Captacion\Db::decode($r['cargo']), Prospects::STATUSES[$r['status']] ?? $r['status'], $r['attempts'], $r['last_result'] !== null ? (Prospects::RESULTS[$r['last_result']] ?? $r['last_result']) : '',
                 $r['last_call_at'] !== null ? (Fmt::et((string) $r['last_call_at'])?->format('Y-m-d H:i') ?? '') : '', $r['next_call_at'] !== null ? (Fmt::et((string) $r['next_call_at'])?->format('Y-m-d H:i') ?? '') : '',
                 $r['converted_lead_id'],
-            ]);
+            ];
         }
-        return $out;
+        return $t;
     }
 }

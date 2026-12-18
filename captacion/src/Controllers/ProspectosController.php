@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Captacion\Controllers;
 
 use Captacion\Clock;
+use Captacion\Services\Export;
 use Captacion\Services\ActivityLog;
 use Captacion\Services\Csv;
 use Captacion\Services\ProspectConfig;
@@ -142,7 +143,18 @@ final class ProspectosController extends Responder
         $f = Prospects::filters(is_array($q) ? $q : []);
         $now = Clock::time();
         $rows = Prospects::exportRows($f, $now);
-        ActivityLog::record('prospects_export', (int) $user['id'], 'prospect', null, ['rows' => count($rows), 'tab' => $f['tab']]);
-        self::download('prospectos-' . gmdate('Ymd-His', $now) . '.csv', 'text/csv; charset=utf-8', Csv::prospects($rows, $now));
+        $fmt = Export::fmt($_POST['fmt'] ?? $_GET['fmt'] ?? null);
+        ActivityLog::record('prospects_export', (int) $user['id'], 'prospect', null, ['rows' => count($rows), 'tab' => $f['tab'], 'fmt' => $fmt]);
+        $t = Csv::prospectsTable($rows);
+        $ctx = [['Lista', Prospects::TABS[$f['tab']] ?? $f['tab']]];
+        if ($f['us'] !== '') { $ctx[] = ['Estado', str_replace(',', ', ', $f['us'])]; }
+        if ($f['fl'] !== '') { $ctx[] = ['Flota', implode(', ', array_map(static fn(string $k): string => Prospects::FLEETS[$k] ?? $k, explode(',', $f['fl'])))]; }
+        if ($f['ag'] > 0) { $ctx[] = ['Autoridad', Prospects::AGES[$f['ag']] ?? (string) $f['ag']]; }
+        if ($f['ph'] === 'mail') { $ctx[] = ['Correo', 'Solo con correo']; }
+        if (($f['now'] ?? '') === '1') { $ctx[] = ['Horario', 'Solo llamables ahora']; }
+        if ($f['q'] !== '') { $ctx[] = ['Texto', $f['q']]; }
+        self::sendExport(Export::file($fmt, 'prospectos-' . gmdate('Ymd-His', $now), [['name' => 'Prospectos', 'header' => $t['header'], 'rows' => $t['rows']]], [
+            'title' => 'Prospectos FMCSA', 'filters' => $ctx, 'group' => ['Estado en la lista', 'Estado', 'Último resultado'],
+        ]));
     }
 }

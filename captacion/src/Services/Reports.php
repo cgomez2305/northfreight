@@ -440,11 +440,7 @@ final class Reports
     public static function csv(string $name, array $m): string
     {
         $t = self::table($name, $m);
-        $out = "\xEF\xBB\xBF" . Csv::line($t['header']);
-        foreach ($t['rows'] as $r) {
-            $out .= Csv::line($r);
-        }
-        return $out;
+        return Export::csv($t['header'], $t['rows']);
     }
 
     /** Proyeccion SEGURA para el lector de NorthStar: solo totales, embudo, costos por canal, tendencia y motivos de perdida. */

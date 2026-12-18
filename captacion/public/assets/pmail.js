@@ -17,7 +17,7 @@
     });
   });
   var count = document.querySelector('[data-count-btn]');
-  document.querySelectorAll('[data-recount]').forEach(function (sel) {
+  document.querySelectorAll('select[data-recount]').forEach(function (sel) {
     sel.addEventListener('change', function () { if (count) count.click(); });
   });
 })();

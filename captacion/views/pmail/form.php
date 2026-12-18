@@ -37,8 +37,8 @@ $canLaunch = !$isNew && !$blockers;
       </div>
       <fieldset class="pm-seg">
         <legend>¿A quién?</legend>
-        <label class="field"><span>Flota</span><select name="fl" data-recount><option value="">Cualquiera</option><?php foreach (Prospects::FLEETS as $k => $l): ?><option value="<?= $e($k) ?>"<?= $seg['fl'] === (string) $k ? ' selected' : '' ?>><?= $e($l) ?></option><?php endforeach; ?></select></label>
-        <label class="field"><span>Estado (EE. UU.)</span><select name="us" data-recount><option value="">Todos</option><?php foreach (UsStates::NAMES as $k => $l): ?><option value="<?= $e($k) ?>"<?= $seg['us'] === $k ? ' selected' : '' ?>><?= $e($k) ?> · <?= $e($l) ?></option><?php endforeach; ?></select></label>
+        <?= Ui::multi('fl', 'Flota', Prospects::FLEETS, $seg['fl'] !== '' ? explode(',', (string) $seg['fl']) : [], 'Cualquiera', [], false, true) ?>
+        <?= Ui::multi('us', 'Estado (EE. UU.)', array_combine(array_keys(UsStates::NAMES), array_map(static fn(string $k, string $l): string => $k . ' · ' . $l, array_keys(UsStates::NAMES), UsStates::NAMES)), $seg['us'] !== '' ? explode(',', (string) $seg['us']) : [], 'Todos', [], true, true) ?>
         <label class="field"><span>Autoridad</span><select name="ag" data-recount><option value="">Cualquier antigüedad</option><?php foreach (Prospects::AGES as $k => $l): ?><option value="<?= $e($k) ?>"<?= (int) $seg['ag'] === (int) $k ? ' selected' : '' ?>><?= $e($l) ?></option><?php endforeach; ?></select></label>
         <label class="field"><span>Estado del prospecto</span><select name="tab" data-recount><?php foreach (ProspectMail::SEG_TABS as $k => $l): ?><option value="<?= $e($k) ?>"<?= $seg['tab'] === $k ? ' selected' : '' ?>><?= $e($l) ?></option><?php endforeach; ?></select></label>
         <label class="field"><span>Idioma que prefieren</span><select name="lg" data-recount><?php foreach (ProspectMail::SEG_LANGS as $k => $l): ?><option value="<?= $e($k) ?>"<?= ($seg['lg'] ?? '') === $k ? ' selected' : '' ?>><?= $e($l) ?></option><?php endforeach; ?></select></label>

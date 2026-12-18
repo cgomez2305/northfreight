@@ -31,10 +31,7 @@ $tip = static fn(string $t): string => Ui::tip($t);
         <a class="seg__i<?= $period === $k ? ' is-on' : '' ?>" href="/<?= $e(Ui::qs(['p' => $k === 'today' ? null : $k])) ?>" data-p="<?= $e($k) ?>"<?= $period === $k ? ' aria-current="true"' : '' ?>><?= $e($label) ?></a>
       <?php endforeach; ?>
     </div>
-    <form method="post" action="/leads/export">
-      <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="scope" value="period"><input type="hidden" name="period" value="<?= $e($period) ?>">
-      <button class="btn btn--secondary" type="submit"><?= Ui::icon('download') ?><span class="btn__t">Exportar CSV</span></button>
-    </form>
+    <?= Ui::exportMenu('dash-exp', '/leads/export', ['_csrf' => (string) $csrf, 'scope' => 'period', 'period' => $period], 'Exportar', 'btn btn--secondary', 'Leads de ' . mb_strtolower(Dashboard::PERIODS[$period] ?? $period)) ?>
     <button class="btn btn--primary" type="button" data-new-lead><span class="btn__t">Nuevo lead</span></button>
   </div>
 </div>

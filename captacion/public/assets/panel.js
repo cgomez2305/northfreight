@@ -33,6 +33,7 @@
  $$('[data-dd]').forEach(function (dd) {
  var b = $('button[aria-expanded]', dd), p = $('.dd__panel', dd);
  b.addEventListener('click', function () { var was = openDd === dd; closeDd(); if (!was) { p.hidden = false; b.setAttribute('aria-expanded', 'true'); openDd = dd; var f = $('a,button.dd__item', p); if (f && b.getAttribute('aria-haspopup') === 'menu') f.focus(); } });
+ p.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('button[type=submit]')) setTimeout(function () { if (openDd === dd) closeDd(); }, 0); });   // fase BB: una descarga no navega; el menú se cierra al elegir
  dd.addEventListener('keydown', function (e) { if (e.key === 'Escape' && openDd === dd) { e.stopPropagation(); closeDd(true); } });
  dd.addEventListener('focusout', function (e) { if (openDd === dd && e.relatedTarget && !dd.contains(e.relatedTarget)) closeDd(); });
  });
@@ -150,9 +151,11 @@
  $$('[data-fpop]').forEach(function (pop) {
   var btn = $('.fpop__b', pop), form = pop.closest('form') || $('form', pop);
   if (!btn) return;
+  var dirty = false;   // fase BB: casillas de varias opciones marcadas sin aplicar todavía
   var set = function (open, focusBtn) {
    if (open) $$('[data-fpop].is-open').forEach(function (o) { if (o !== pop) { o.classList.remove('is-open'); $('.fpop__b', o).setAttribute('aria-expanded', 'false'); } });
    pop.classList.toggle('is-open', open); btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+   if (!open && dirty && form) { dirty = false; if (form.requestSubmit) form.requestSubmit(); else form.submit(); return; }
    if (open) { var first = $('select,input:not([type=hidden]),button.dp', $('.fpop__p', pop)); if (first) first.focus(); } else if (focusBtn) btn.focus();
   };
   btn.addEventListener('click', function () { set(!pop.classList.contains('is-open')); });
@@ -160,14 +163,46 @@
   D.addEventListener('click', function (e) { if (pop.classList.contains('is-open') && !pop.contains(e.target) && !(e.target.closest && e.target.closest('.dpk'))) set(false); });
   if (!form || pop.hasAttribute('data-manual')) return;
   var go = function () { if (form.requestSubmit) form.requestSubmit(); else form.submit(); };
-  $$('select,input[type=checkbox],input[type=date]', $('.fpop__p', pop)).forEach(function (c) { c.addEventListener('change', go); });
-  $$('[data-apply]', pop).forEach(function (b) { b.hidden = true; });
+  $$('select,input[type=checkbox],input[type=date]', $('.fpop__p', pop)).forEach(function (c) { if (!c.closest('[data-ms]')) c.addEventListener('change', go); });
+  /* fase BB: en los filtros de varias opciones se marcan varias casillas seguidas; se aplican al cerrar el panel (clic fuera o Esc) o con «Aplicar» */
+  var ms = $$('[data-ms]', pop);
+  ms.forEach(function (d) { d.addEventListener('ms:change', function () { dirty = true; }); });
+  $$('[data-apply]', pop).forEach(function (b) { b.hidden = !ms.length; });
  });
+ /* Selector de varias opciones (fase BB, Ui::multi): <details> con casillas. Resume lo elegido en el botón, se cierra con Esc o clic fuera
+    y avisa con «ms:change» (el panel Filtros aplica al cerrarse); con data-recount, al cerrarse tras un cambio pulsa «Contar destinatarios». */
+ var msAll = $$('[data-ms]');
+ msAll.forEach(function (d) {
+  var out = $('[data-ms-v]', d), all = d.getAttribute('data-all') || 'Todas', changed = false;
+  $$('input[type=checkbox]', d).forEach(function (c) { c.addEventListener('change', function () {
+   var on = $$('input:checked', d).map(function (x) { return x.parentNode.querySelector('span').textContent; });
+   out.textContent = !on.length ? all : (on.length <= 2 ? on.join(', ') : on[0] + ' y ' + (on.length - 1) + ' más');
+   d.classList.toggle('is-on', on.length > 0); changed = true;
+   d.dispatchEvent(new CustomEvent('ms:change', { bubbles: true }));
+  }); });
+  d.addEventListener('keydown', function (e) { if (e.key === 'Escape' && d.open) { e.preventDefault(); d.open = false; $('summary', d).focus(); } });
+  d.addEventListener('toggle', function () {
+   if (d.open) { msAll.forEach(function (o) { if (o !== d && o.open) o.open = false; }); return; }
+   if (changed && d.hasAttribute('data-recount')) { changed = false; var cb = $('[data-count-btn]'); if (cb) cb.click(); }
+  });
+ });
+ if (msAll.length) D.addEventListener('click', function (e) { msAll.forEach(function (d) { if (d.open && !d.contains(e.target)) d.open = false; }); });
  /* formularios de un solo control (p. ej. Responsable de la ficha): elegir ya guarda; el botón queda para quien no tiene JS */
  $$('form[data-autosubmit]').forEach(function (form) {
   $$('[data-apply]', form).forEach(function (b) { b.hidden = true; });
   $$('select', form).forEach(function (c) { c.addEventListener('change', function () { if (form.requestSubmit) form.requestSubmit(); else form.submit(); }); });
  });
  /* sin parámetros vacíos en la URL (?q=&us=…) en los formularios de filtros GET */
- $$('form[data-fclean]').forEach(function (form) { form.addEventListener('submit', function () { $$('input[name],select[name]', form).forEach(function (el) { if (el.value === '' || (el.type === 'checkbox' && !el.checked)) el.disabled = true; }); }); });
+ $$('form[data-fclean]').forEach(function (form) { form.addEventListener('submit', function () {
+  /* fase BB: cada filtro de varias opciones viaja como UN parámetro con las opciones separadas por comas (t=hot,warm), no como t[]=…&t[]=… */
+  $$('[data-ms]', form).forEach(function (d) {
+   var boxes = $$('input[type=checkbox]', d), on = boxes.filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
+   if (!boxes.length) return;
+   boxes.forEach(function (c) { c.disabled = true; });
+   if (on.length) { var h = D.createElement('input'); h.type = 'hidden'; h.setAttribute('data-ms-h', ''); h.name = boxes[0].name.replace(/\[\]$/, ''); h.value = on.join(','); d.appendChild(h); }
+  });
+  $$('input[name],select[name]', form).forEach(function (el) { if (el.value === '' || (el.type === 'checkbox' && !el.checked)) el.disabled = true; });
+ }); });
+ /* al volver con «Atrás» (bfcache) el formulario conserva los campos desactivados al enviar: se reactivan */
+ window.addEventListener('pageshow', function (e) { if (!e.persisted) return; $$('form[data-fclean]').forEach(function (form) { $$('[data-ms-h]', form).forEach(function (h) { h.remove(); }); $$('input[name],select[name]', form).forEach(function (el) { el.disabled = false; }); }); });
 })();

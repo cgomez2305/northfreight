@@ -215,12 +215,19 @@ final class ActivityView
     /** CSV (UTF-8 con BOM, protegido contra formulas). @param list<array> $rows */
     public static function csv(array $rows): string
     {
-        $out = "\xEF\xBB\xBF" . Csv::line(['Fecha (' . Fmt::zone() . ')', 'Usuario', 'Correo', 'Tipo', 'Acción', 'Detalle', 'Entidad', 'IP', 'Agente']);
+        $t = self::table($rows);
+        return Export::csv($t['header'], $t['rows']);
+    }
+
+    /** Tabla del registro para CSV, Excel y JSON (fase BB). @param list<array> $rows @return array{header:list<string>,rows:list<list<mixed>>} */
+    public static function table(array $rows): array
+    {
+        $out = ['header' => ['Fecha (' . Fmt::zone() . ')', 'Usuario', 'Correo', 'Tipo', 'Acción', 'Detalle', 'Entidad', 'IP', 'Agente'], 'rows' => []];
         foreach ($rows as $r) {
-            $out .= Csv::line([
+            $out['rows'][] = [
                 Fmt::et((string) $r['created_at'])?->format('Y-m-d H:i:s') ?? '', $r['user_name'] ?? 'Sistema', $r['user_email'] ?? '', self::GROUPS[self::groupOf((string) $r['action'])][0], self::label((string) $r['action']),
                 self::describe($r), ($r['entity_type'] ?? '') . ($r['entity_id'] !== null ? ' #' . $r['entity_id'] : ''), $r['ip'] ?? '', $r['agent'] ?? '',
-            ]);
+            ];
         }
         return $out;
     }

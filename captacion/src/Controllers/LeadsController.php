@@ -8,6 +8,7 @@ namespace Captacion\Controllers;
 use Captacion\Clock;
 use Captacion\Db;
 use Captacion\Models\Lead;
+use Captacion\Services\Export;
 use Captacion\Services\ActivityLog;
 use Captacion\Services\Assignment;
 use Captacion\Services\Catalog;
@@ -156,7 +157,7 @@ final class LeadsController extends Responder
                    FROM leads l WHERE l.deleted_at IS NULL AND l.created_at >= ? AND l.created_at <= ? ORDER BY l.created_at DESC, l.id DESC LIMIT 10000",
                 [Fmt::utc($from), Fmt::utc($to)]
             );
-            self::sendCsv($user, $rows, 'periodo-' . $period, ['scope' => 'period', 'period' => $period]);
+            self::sendCsv($user, $rows, 'periodo-' . $period, ['scope' => 'period', 'period' => $period], [['Periodo', Dashboard::PERIODS[$period]]]);
         }
         parse_str(is_string($_POST['qs'] ?? null) ? (string) $_POST['qs'] : '', $q);
         self::exportResponse($user, LeadQuery::filters($q), $scope === 'selection' ? $ids : null, $scope === 'selection' ? 'seleccion' : 'filtro');
@@ -179,13 +180,19 @@ final class LeadsController extends Responder
     private static function exportResponse(array $user, ?array $f, ?array $ids, string $tag): never
     {
         $rows = LeadQuery::exportRows($f, $ids);
-        self::sendCsv($user, $rows, $tag, ['scope' => $ids !== null ? 'selection' : 'filters', 'filters' => $f]);
+        $ctx = $ids !== null ? [['Selección', count($ids) . ' leads marcados en la lista']] : LeadQuery::describe($f ?? [], Assignment::admins());
+        self::sendCsv($user, $rows, $tag, ['scope' => $ids !== null ? 'selection' : 'filters', 'filters' => $f], $ctx);
     }
 
-    private static function sendCsv(array $user, array $rows, string $tag, array $meta): never
+    /** Exportación de leads en el formato pedido (`fmt`: xlsx, csv o json; sin él, CSV como siempre). @param list<array{0:string,1:string}> $ctx filtros en palabras */
+    private static function sendCsv(array $user, array $rows, string $tag, array $meta, array $ctx = []): never
     {
-        ActivityLog::record('leads_export', (int) $user['id'], 'lead', null, ['rows' => count($rows)] + $meta);
-        self::download('leads-' . $tag . '-' . gmdate('Ymd-His') . '.csv', 'text/csv; charset=utf-8', Csv::leads($rows));
+        $fmt = Export::fmt($_POST['fmt'] ?? $_GET['fmt'] ?? null);
+        ActivityLog::record('leads_export', (int) $user['id'], 'lead', null, ['rows' => count($rows), 'fmt' => $fmt] + $meta);
+        $t = Csv::leadsTable($rows);
+        self::sendExport(Export::file($fmt, 'leads-' . $tag . '-' . gmdate('Ymd-His'), [['name' => 'Leads', 'header' => $t['header'], 'rows' => $t['rows']]], [
+            'title' => 'Leads', 'filters' => $ctx, 'group' => ['Temperatura', 'Etapa', 'Fuente', 'Perfil', 'Estado'],
+        ]));
     }
 
     /**

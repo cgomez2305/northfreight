@@ -143,12 +143,19 @@ final class LeadTable
      */
     public static function csv(array $f, array $paging, array $cols, ?array $ids = null): array
     {
+        $t = self::table($f, $paging, $cols, $ids);
+        return ['csv' => Export::csv($t['header'], $t['rows']), 'rows' => count($t['rows'])];
+    }
+
+    /** Tabla de lo filtrado (o de la selección) con las columnas visibles, para CSV, Excel y JSON (fase BB). @return array{header:list<string>,rows:list<list<mixed>>} */
+    public static function table(array $f, array $paging, array $cols, ?array $ids = null): array
+    {
         $cols = self::cleanCols($cols);
         if ($ids !== null) {
             $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn($i) => $i > 0)));
             $ids = array_slice($ids, 0, 1000);
             if (!$ids) {
-                return ['csv' => self::csvBody([], $cols, []), 'rows' => 0];
+                return self::csvBody([], $cols, []);
             }
             $where = 'l.deleted_at IS NULL AND l.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')';
             $params = $ids;
@@ -166,24 +173,24 @@ final class LeadTable
                 $next[(int) $t['lead_id']] = (string) ($t['due'] ?? '');
             }
         }
-        return ['csv' => self::csvBody($rows, $cols, $next), 'rows' => count($rows)];
+        return self::csvBody($rows, $cols, $next);
     }
 
-    /** @param list<array> $rows @param list<string> $cols @param array<int,string> $next */
-    private static function csvBody(array $rows, array $cols, array $next): string
+    /** @param list<array> $rows @param list<string> $cols @param array<int,string> $next @return array{header:list<string>,rows:list<list<mixed>>} */
+    private static function csvBody(array $rows, array $cols, array $next): array
     {
         $zone = ' (' . Fmt::zone() . ')';
         $head = ['Nombre'];
         foreach ($cols as $c) {
             $head[] = self::COLUMNS[$c] . (in_array($c, ['contact', 'when', 'changed', 'task'], true) ? $zone : '');
         }
-        $out = "\xEF\xBB\xBF" . Csv::line($head);
+        $out = ['header' => $head, 'rows' => []];
         foreach ($rows as $r) {
             $line = [Fmt::name($r)];
             foreach ($cols as $c) {
                 $line[] = self::text($c, $r, $next);
             }
-            $out .= Csv::line($line);
+            $out['rows'][] = $line;
         }
         return $out;
     }

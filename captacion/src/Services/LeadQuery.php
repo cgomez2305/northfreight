@@ -29,26 +29,20 @@ final class LeadQuery
     {
         $s = static fn(string $k, int $max = 80): string => is_string($in[$k] ?? null) ? mb_substr(trim($in[$k]), 0, $max) : '';
         $f = [];
-        if (isset(Catalog::TEMPS[$s('t')])) {
-            $f['t'] = $s('t');
-        }
-        if (isset(Catalog::PROFILES[$s('pf')])) {
-            $f['pf'] = $s('pf');
-        }
-        if (preg_match('/^[a-z0-9_]{2,40}$/', $s('src')) === 1) {
-            $f['src'] = $s('src');
-        }
-        if (isset(Catalog::allStages()[$s('st')])) {
-            $f['st'] = $s('st');
-        }
-        if (isset(Catalog::EQUIPMENT[$s('eq')])) {
-            $f['eq'] = $s('eq');
-        }
-        if (isset(UsStates::NAMES[strtoupper($s('us'))])) {
-            $f['us'] = strtoupper($s('us'));
-        }
-        if (isset(Catalog::LANGS[$s('lg')])) {
-            $f['lg'] = $s('lg');
+        // fase BB: temperatura, perfil, fuente, etapa, equipo, estado e idioma admiten VARIAS opciones (t=hot,warm o t[]=hot&t[]=warm); se guardan separadas por comas
+        $multi = [
+            't' => static fn(string $v): ?string => isset(Catalog::TEMPS[$v]) ? $v : null,
+            'pf' => static fn(string $v): ?string => isset(Catalog::PROFILES[$v]) ? $v : null,
+            'src' => static fn(string $v): ?string => preg_match('/^[a-z0-9_]{2,40}$/', $v) === 1 ? $v : null,
+            'st' => static fn(string $v): ?string => isset(Catalog::allStages()[$v]) ? $v : null,
+            'eq' => static fn(string $v): ?string => isset(Catalog::EQUIPMENT[$v]) ? $v : null,
+            'us' => static fn(string $v): ?string => isset(UsStates::NAMES[strtoupper($v)]) ? strtoupper($v) : null,
+            'lg' => static fn(string $v): ?string => isset(Catalog::LANGS[$v]) ? $v : null,
+        ];
+        foreach ($multi as $k => $ok) {
+            if (($m = self::multi($in[$k] ?? null, $ok)) !== '') {
+                $f[$k] = $m;
+            }
         }
         foreach (['from', 'to'] as $k) {
             if (Fmt::fromEtInput($s($k)) !== null) {
@@ -80,6 +74,69 @@ final class LeadQuery
             $f['fl'] = $s('fl');   // fmcsa_pending, review_queue (cola de revision de las reglas, Q5b) o tag:etiqueta
         }
         return $f;
+    }
+
+    /**
+     * Fase BB: un filtro de varias opciones normalizado: acepta «a,b», ['a','b'] o 'a'; descarta lo no válido y los repetidos; como mucho $max valores.
+     * @param callable(string):?string $ok devuelve el valor canónico o null
+     */
+    public static function multi(mixed $raw, callable $ok, int $max = 60): string
+    {
+        $list = is_array($raw) ? $raw : (is_string($raw) ? explode(',', $raw) : []);
+        $out = [];
+        foreach (array_slice($list, 0, 200) as $v) {
+            if (!is_string($v)) {
+                continue;
+            }
+            $v = mb_substr(trim($v), 0, 60);
+            if ($v !== '' && ($c = $ok($v)) !== null) {
+                $out[$c] = true;
+            }
+        }
+        return implode(',', array_slice(array_keys($out), 0, $max));
+    }
+
+    /** Fase BB: los valores de un filtro de varias opciones. @return list<string> */
+    public static function vals(array $f, string $k): array
+    {
+        return isset($f[$k]) && $f[$k] !== '' ? explode(',', (string) $f[$k]) : [];
+    }
+
+    /**
+     * Filtros en palabras, para el contexto de las exportaciones (fase BB): [etiqueta, valor] en el orden de la URL.
+     * @param array<int,string> $admins id => nombre, para «Responsable» @return list<array{0:string,1:string}>
+     */
+    public static function describe(array $f, array $admins = []): array
+    {
+        $each = static fn(string $k, callable $fn): string => implode(', ', array_map(static fn($x) => (string) $fn($x), self::vals($f, $k)));
+        $out = [];
+        foreach ($f as $k => $v) {
+            $v = (string) $v;
+            $pair = match ($k) {
+                't' => ['Temperatura', $each('t', static fn($x) => Catalog::label(Catalog::TEMPS, $x))],
+                'pf' => ['Perfil', $each('pf', static fn($x) => Catalog::label(Catalog::PROFILES, $x))],
+                'src' => ['Fuente', $each('src', [Catalog::class, 'source'])],
+                'st' => ['Etapa', $each('st', [Catalog::class, 'stageAny'])],
+                'eq' => ['Equipo', $each('eq', static fn($x) => Catalog::label(Catalog::EQUIPMENT, $x))],
+                'us' => ['Estado', str_replace(',', ', ', $v)],
+                'lg' => ['Idioma', $each('lg', static fn($x) => Catalog::label(Catalog::LANGS, $x))],
+                'from' => ['Desde', $v],
+                'to' => ['Hasta', $v],
+                'q' => ['Texto', $v],
+                'ct' => ['Contacto', 'Sin contactar'],
+                'fl' => ['Revisión', $v === 'review_queue' ? 'Por revisar' : (str_starts_with($v, 'tag:') ? 'Etiqueta ' . substr($v, 4) : 'FMCSA pendiente')],
+                'nt' => ['Tareas', 'Sin tarea abierta'],
+                'op' => ['Abiertos', 'Solo abiertos'],
+                'hs' => ['Entrega', 'Presentados sin respuesta'],
+                'sla' => ['SLA', 'Vencido'],
+                'rs' => ['Responsable', $v === 'me' ? 'Mis leads' : ($v === 'none' ? 'Sin asignar' : ($admins[(int) $v] ?? 'Usuario #' . $v))],
+                default => null,
+            };
+            if ($pair !== null && $pair[1] !== '') {
+                $out[] = $pair;
+            }
+        }
+        return $out;
     }
 
     /** Orden y paginacion. @return array{sort:string,dir:string,page:int,per:int} */
@@ -136,13 +193,17 @@ final class LeadQuery
         $simple = ['t' => 'l.temperature', 'pf' => 'l.profile', 'src' => 'l.source', 'st' => 'l.stage', 'us' => 'l.state', 'lg' => 'l.language'];
         foreach ($simple as $k => $col) {
             if (isset($f[$k]) && $k !== $skip) {
-                $w[] = "$col = ?";
-                $p[] = $f[$k];
+                $vals = self::vals($f, $k);
+                $w[] = count($vals) === 1 ? "$col = ?" : "$col IN (" . implode(',', array_fill(0, count($vals), '?')) . ')';
+                array_push($p, ...$vals);
             }
         }
         if (isset($f['eq'])) {
-            $w[] = 'l.equipment_types LIKE ?';
-            $p[] = '%"' . $f['eq'] . '"%';
+            $vals = self::vals($f, 'eq');
+            $w[] = '(' . implode(' OR ', array_fill(0, count($vals), 'l.equipment_types LIKE ?')) . ')';
+            foreach ($vals as $v) {
+                $p[] = '%"' . $v . '"%';
+            }
         }
         if (isset($f['from'])) {
             $w[] = 'l.created_at >= ?';

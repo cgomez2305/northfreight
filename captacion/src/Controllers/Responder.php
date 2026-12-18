@@ -213,6 +213,12 @@ abstract class Responder
         exit;
     }
 
+    /** Descarga de una exportación de Export::file (Excel, CSV o JSON). @param array{name:string,mime:string,body:string} $file */
+    protected static function sendExport(array $file): never
+    {
+        self::download($file['name'], $file['mime'], $file['body']);
+    }
+
     /** Descarga de un archivo generado (CSV). */
     protected static function download(string $filename, string $mime, string $body): never
     {

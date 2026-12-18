@@ -1,4 +1,5 @@
 <?php
+use Captacion\Services\LeadQuery;
 use Captacion\Ui;
 use Captacion\Services\Catalog;
 use Captacion\Services\Fmt;
@@ -39,9 +40,10 @@ $isEmptyDb = $grandTotal === 0;
       <div class="dd__panel" id="lmore" hidden>
         <form method="post" action="/leads/export">
           <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="scope" value="filters"><input type="hidden" name="qs" value="<?= $e(ltrim($qsAll(), '?')) ?>">
-          <button class="dd__item" type="submit"><?= Ui::icon('download') ?>Exportar CSV<?= $nFilters + (isset($f['t']) ? 1 : 0) > 0 ? ' (lo filtrado)' : '' ?></button>
+          <p class="dd__head"><b>Exportar<?= $nFilters + (isset($f['t']) ? 1 : 0) > 0 ? ' lo filtrado' : ' todos los leads' ?></b><small><?= $e(Fmt::num($list['total'])) ?> lead<?= $list['total'] === 1 ? '' : 's' ?></small></p>
+          <?= Ui::exportItems() ?>
         </form>
-        <?php if (!empty($isAdmin)): ?><a class="dd__item" href="/importar"><?= Ui::icon('upload') ?>Importar CSV</a><?php endif; ?>
+        <?php if (!empty($isAdmin)): ?><div class="dd__grp"><a class="dd__item" href="/importar"><?= Ui::icon('upload') ?>Importar CSV</a></div><?php endif; ?>
       </div>
     </div>
     <button class="btn btn--primary" type="button" data-new-lead><span class="btn__t">Nuevo lead</span></button>
@@ -68,8 +70,8 @@ $isEmptyDb = $grandTotal === 0;
 
 <div class="lrow">
 <nav class="ptabs" aria-label="Temperatura">
-  <?php foreach ($tabs as $k => $label): $on = ($f['t'] ?? '') === $k; $n = $k === '' ? $counts['all'] : $counts[$k]; ?>
-    <a class="ptab<?= $on ? ' is-on' : '' ?><?= $k !== '' ? ' ptab--' . ($k === 'disqualified' ? 'dq' : $k) : '' ?>" href="/leads<?= $e(Ui::qs(array_merge(array_diff_key($base, ['t' => 1]), $sortBase, $k !== '' ? ['t' => $k] : []))) ?>"<?= $on ? ' aria-current="page"' : '' ?>><?= $k !== '' ? '<i class="dot"></i>' : '' ?><?= $e($label) ?><span class="ptab__n"><?= $e(Fmt::num($n)) ?></span></a>
+  <?php foreach ($tabs as $k => $label): $tSel = LeadQuery::vals($f, 't'); $on = $k === '' ? !$tSel : in_array($k, $tSel, true); $n = $k === '' ? $counts['all'] : $counts[$k]; ?>
+    <a class="ptab<?= $on ? ' is-on' : '' ?><?= $k !== '' ? ' ptab--' . ($k === 'disqualified' ? 'dq' : $k) : '' ?>" href="/leads<?= $e(Ui::qs(array_merge(array_diff_key($base, ['t' => 1]), $sortBase, $k !== '' ? ['t' => $k] : []))) ?>"<?= $on ? ' aria-current="' . (count($tSel) > 1 ? 'true' : 'page') . '"' : '' ?>><?= $k !== '' ? '<i class="dot"></i>' : '' ?><?= $e($label) ?><span class="ptab__n"><?= $e(Fmt::num($n)) ?></span></a>
   <?php endforeach; ?>
 </nav>
 

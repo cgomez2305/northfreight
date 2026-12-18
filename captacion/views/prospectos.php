@@ -74,10 +74,7 @@ $cronAt = is_array($cron) ? ($cron['at'] ?? null) : null;
       </div>
     </div>
     <?php if ($totalAll > 0): ?>
-    <form method="post" action="/prospectos/export">
-      <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="qs" value="<?= $e(ltrim(Ui::qs($qsBase), '?')) ?>">
-      <button class="btn btn--ghost" type="submit" title="Exportar la lista filtrada a CSV"><?= Ui::icon('download') ?><span class="btn__t">Exportar</span></button>
-    </form>
+    <?= Ui::exportMenu('p-exp', '/prospectos/export', ['_csrf' => (string) $csrf, 'qs' => ltrim(Ui::qs($qsBase), '?')], 'Exportar', 'btn btn--ghost', 'La lista de prospectos con los filtros actuales') ?>
     <?php endif; ?>
   </div>
 </div>
@@ -108,8 +105,10 @@ $cronAt = is_array($cron) ? ($cron['at'] ?? null) : null;
 
 <?php
 $chips = [];
-if ($f['us'] !== '') { $chips[] = ['Estado: ' . $f['us'] . ' · ' . (UsStates::NAMES[$f['us']] ?? ''), 'us']; }
-if ($f['fl'] !== '') { $chips[] = ['Flota: ' . (Prospects::FLEETS[$f['fl']] ?? $f['fl']), 'fl']; }
+$usSel = $f['us'] !== '' ? explode(',', $f['us']) : [];
+$flSel = $f['fl'] !== '' ? explode(',', $f['fl']) : [];
+if ($usSel) { $chips[] = [(count($usSel) > 1 ? 'Estados: ' . implode(', ', $usSel) : 'Estado: ' . $usSel[0] . ' · ' . (UsStates::NAMES[$usSel[0]] ?? '')), 'us']; }
+if ($flSel) { $chips[] = ['Flota: ' . implode(', ', array_map(static fn(string $k): string => Prospects::FLEETS[$k] ?? $k, $flSel)), 'fl']; }
 if ($f['ag'] > 0) { $chips[] = ['Autoridad: ' . (Prospects::AGES[$f['ag']] ?? $f['ag']), 'ag']; }
 if ($f['ph'] === 'mail') { $chips[] = ['Solo con correo', 'ph']; }
 if ($f['q'] !== '') { $chips[] = ['Búsqueda: «' . $f['q'] . '»', 'q']; }
@@ -124,8 +123,14 @@ $drop = static fn(string $k): string => '/prospectos' . Ui::qs(array_diff_key($q
   <div class="fpop<?= $nPanel > 0 ? ' has-on' : '' ?>" data-fpop>
     <button class="btn btn--secondary fpop__b" type="button" aria-expanded="false" aria-controls="fpop-p"><?= Ui::icon('filter') ?><span class="btn__t">Filtros</span><?= $nPanel > 0 ? '<b class="badge">' . $e($nPanel) . '</b>' : '' ?></button>
     <div class="fpop__p" id="fpop-p" role="group" aria-label="Filtros de la lista">
-      <label class="field"><span>Estado (EE. UU.)</span><select name="us"><option value="">Todos</option><?php foreach (($f['us'] !== '' && !isset($stateFacets[$f['us']]) ? [$f['us'] => 0] : []) + $stateFacets as $k => $n): ?><option value="<?= $e($k) ?>"<?= $f['us'] === $k ? ' selected' : '' ?>><?= $e($k) ?> · <?= $e(UsStates::NAMES[$k] ?? $k) ?> (<?= $e(Fmt::num($n)) ?>)</option><?php endforeach; ?></select></label>
-      <label class="field"><span>Flota</span><select name="fl"><option value="">Cualquiera</option><?php foreach (Prospects::FLEETS as $k => $l): ?><option value="<?= $e($k) ?>"<?= $f['fl'] === $k ? ' selected' : '' ?>><?= $e($l) ?></option><?php endforeach; ?></select></label>
+      <?php   // fase BB: estado y flota admiten varias opciones (casillas); el estado muestra cuántos prospectos hay en cada uno
+      $usOpts = [];
+      foreach (array_fill_keys(array_diff($usSel, array_keys($stateFacets)), 0) + $stateFacets as $k => $n) { $usOpts[$k] = $k . ' · ' . (UsStates::NAMES[$k] ?? $k); }
+      ksort($usOpts);
+      $usCounts = $stateFacets + array_fill_keys(array_keys($usOpts), 0);
+      ?>
+      <?= Ui::multi('us', 'Estado (EE. UU.)', $usOpts, $usSel, 'Todos', $usCounts, true) ?>
+      <?= Ui::multi('fl', 'Flota', Prospects::FLEETS, $flSel, 'Cualquiera') ?>
       <label class="field"><span>Autoridad</span><select name="ag"><option value="">Cualquier antigüedad</option><?php foreach (Prospects::AGES as $k => $l): ?><option value="<?= $e($k) ?>"<?= $f['ag'] === $k ? ' selected' : '' ?>><?= $e($l) ?></option><?php endforeach; ?></select></label>
       <label class="check"><input type="checkbox" name="ph" value="mail"<?= $f['ph'] === 'mail' ? ' checked' : '' ?>><span>Solo con correo</span></label>
       <div class="filters__a"><button class="btn btn--secondary btn--sm" type="submit" data-apply><span class="btn__t">Aplicar</span></button><?php if ($nFilters > 0): ?><a class="btn btn--ghost btn--sm" href="<?= $e($clearHref) ?>">Quitar filtros</a><?php endif; ?></div>

@@ -15,7 +15,10 @@ use Captacion\Ui;
       <label class="sr" for="bulk-assignee">Asignar los seleccionados a</label>
       <select id="bulk-assignee" name="assignee"><option value="">Asignar a…</option><option value="0">Sin asignar</option><?php foreach (($facets['admins'] ?? []) as $aid => $aname): ?><option value="<?= $e($aid) ?>"><?= $e($aname) ?></option><?php endforeach; ?></select>
       <button class="btn btn--secondary btn--sm" type="submit" name="do" value="assign" formnovalidate><span class="btn__t">Asignar</span></button>
-      <button class="btn btn--secondary btn--sm" type="submit" name="do" value="export"<?= !empty($exportAction) ? ' formaction="' . $e($exportAction) . '"' : '' ?>><?= Ui::icon('download') ?>Exportar selección</button>
+      <div class="dd dd--exp" data-dd>
+        <button class="btn btn--secondary btn--sm" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="bulk-exp"><?= Ui::icon('download') ?><span class="btn__t">Exportar selección</span></button>
+        <div class="dd__panel dd__panel--up" id="bulk-exp" hidden><p class="dd__head"><b>Descargar la selección como</b></p><?= Ui::exportItems(!empty($exportAction) ? (string) $exportAction : '/leads/bulk') ?></div>
+      </div>
       <button class="btn btn--ghost btn--sm" type="button" data-clear>Deseleccionar</button>
     </div>
   </div>

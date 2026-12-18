@@ -10,9 +10,9 @@ $prevLabel = $range['prev_label'];
 $rk = $range['key'] === 'custom' ? '' : $range['key'];
 $fromV = $range['key'] === 'custom' ? $range['from_in'] : '';
 $toV = $range['key'] === 'custom' ? $range['to_in'] : '';
-$exp = static fn(string $t, string $label): string => '<form method="post" action="/reportes/export" class="inl"><input type="hidden" name="_csrf" value="' . htmlspecialchars((string) $csrf, ENT_QUOTES) . '">'
-    . '<input type="hidden" name="table" value="' . $t . '"><input type="hidden" name="r" value="' . htmlspecialchars($rk, ENT_QUOTES) . '"><input type="hidden" name="from" value="' . htmlspecialchars($fromV, ENT_QUOTES) . '"><input type="hidden" name="to" value="' . htmlspecialchars($toV, ENT_QUOTES) . '">'
-    . '<button class="btn btn--sm btn--secondary" type="submit" aria-label="Descargar CSV: ' . htmlspecialchars($label, ENT_QUOTES) . '">' . Ui::icon('download') . 'CSV</button></form>';
+// fase BB: cada tabla se descarga en Excel, CSV o JSON; el reporte completo (todas las tablas, una hoja por tabla) va en la cabecera
+$expHidden = static fn(string $t): array => ['_csrf' => (string) $csrf, 'table' => $t, 'r' => $rk, 'from' => $fromV, 'to' => $toV];
+$exp = static fn(string $t, string $label): string => Ui::exportMenu('rx-' . $t, '/reportes/export', $expHidden($t), 'Descargar', 'btn btn--sm btn--secondary', $label);
 $grp = static function (array $rows, string $first, callable $name): string {
     $h = '<div class="tw"><table class="tbl tbl--rep" aria-label="Resultados por ' . htmlspecialchars(mb_strtolower($first), ENT_QUOTES) . '"><thead><tr><th scope="col">' . htmlspecialchars($first, ENT_QUOTES) . '</th><th scope="col" class="num-c">Leads</th><th scope="col" class="num-c">Calificados</th><th scope="col" class="num-c">Presentados</th><th scope="col" class="num-c">Firmados</th><th scope="col" class="num-c">Firmados / leads</th></tr></thead><tbody>';
     foreach ($rows as $r) {
@@ -38,6 +38,7 @@ $grp = static function (array $rows, string $first, callable $name): string {
         <div class="filters__a"><button class="btn btn--primary btn--sm" type="submit"><span class="btn__t">Ver ese rango</span></button></div>
       </form>
     </div>
+    <?= Ui::exportMenu('rx-todo', '/reportes/export', $expHidden('todo'), 'Exportar reporte', 'btn btn--secondary', 'Todas las tablas del periodo, una hoja por tabla', false, ['xlsx', 'json']) ?>
   </div>
 </div>
 <?php $stabs = [['/reportes', 'Métricas', true], ['/informes', 'Informes mensuales', false]]; $stabsLabel = 'Secciones de reportes'; require __DIR__ . '/_stabs.php'; ?>

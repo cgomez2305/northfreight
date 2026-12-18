@@ -15,8 +15,7 @@ $chips = ['ty' => static fn($v) => 'Tipo: ' . ActivityView::GROUPS[$v][0], 'us' 
     <p class="sub">Quién hizo qué y cuándo: accesos, exportaciones, cambios de configuración, etapas y borrados. Horas en <?= $e(Fmt::zone()) ?>.</p>
   </div>
   <div class="page-head__a">
-    <form method="post" action="/actividad/export"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="qs" value="<?= $e(http_build_query($f)) ?>">
-      <button class="btn btn--secondary" type="submit"><span class="btn__t">Exportar CSV</span></button></form>
+    <?= Ui::exportMenu('act-exp', '/actividad/export', ['_csrf' => (string) $csrf, 'qs' => http_build_query($f)], 'Exportar', 'btn btn--secondary', 'El registro con los filtros actuales') ?>
   </div>
 </div>
 

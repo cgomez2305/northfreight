@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace Captacion\Controllers;
 
 use Captacion\Db;
+use Captacion\Services\Export;
 use Captacion\Services\ActivityLog;
 use Captacion\Services\ActivityView;
 use Captacion\Services\Reauth;
@@ -46,8 +47,16 @@ final class ActividadController extends Responder
         parse_str(is_string($_POST['qs'] ?? null) ? mb_substr($_POST['qs'], 0, 600) : '', $q);
         $f = ActivityView::filters($q);
         $res = ActivityView::query($f, 1, ActivityView::EXPORT_MAX);
-        ActivityLog::record('activity_export', (int) $user['id'], 'activity', null, ['rows' => count($res['rows']), 'filters' => $f]);
-        self::download('actividad-' . gmdate('Ymd-His') . '.csv', 'text/csv; charset=utf-8', ActivityView::csv($res['rows']));
+        $fmt = Export::fmt($_POST['fmt'] ?? $_GET['fmt'] ?? null);
+        ActivityLog::record('activity_export', (int) $user['id'], 'activity', null, ['rows' => count($res['rows']), 'filters' => $f, 'fmt' => $fmt]);
+        $t = ActivityView::table($res['rows']);
+        self::sendExport(Export::file($fmt, 'actividad-' . gmdate('Ymd-His'), [['name' => 'Actividad', 'header' => $t['header'], 'rows' => $t['rows']]], [
+            'title' => 'Registro de actividad', 'filters' => array_values(array_filter([
+                isset($f['ty']) ? ['Tipo', ActivityView::GROUPS[$f['ty']][0] ?? $f['ty']] : null,
+                isset($f['us']) ? ['Usuario', (string) (Db::value('SELECT name FROM users WHERE id = ?', [(int) $f['us']]) ?? '#' . $f['us'])] : null,
+                isset($f['from']) ? ['Desde', $f['from']] : null, isset($f['to']) ? ['Hasta', $f['to']] : null, isset($f['q']) ? ['Texto', $f['q']] : null,
+            ])), 'group' => ['Tipo', 'Usuario', 'Acción'],
+        ]));
     }
 
     private static function retention(array $user): never

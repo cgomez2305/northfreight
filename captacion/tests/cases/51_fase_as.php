@@ -68,7 +68,7 @@ return static function (array $ctx): void {
     $s = Panel::start($ctx, 'panel-as51');
     T::ok($s->login($admin['email']), 'login del administrador');
     $p = $s->get('/prospectos')['body'];
-    T::ok(str_contains($p, '>TX · Texas (6)</option>') && !str_contains($p, '>AK · Alaska'), '  la pantalla muestra «TX · Texas (6)» y no los 51 estados');
+    T::ok(str_contains($p, '<span>TX · Texas</span><small>6</small>') && !str_contains($p, '>AK · Alaska'), '  la pantalla muestra «TX · Texas (6)» y no los 51 estados');
     T::ok(str_contains($p, 'name="ph" value="mail"'), '«Solo con correo» está en el panel de filtros (antes el filtro existía solo por URL y no se veía)');
     $pm = $s->get('/prospectos?ph=mail')['body'];
     T::ok(str_contains($pm, 'Solo con correo<svg') && preg_match('#fpop has-on.*?<b class="badge">1</b>#s', $pm) === 1, '  con su chip y contado en el botón «Filtros»');

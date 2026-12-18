@@ -79,3 +79,28 @@ select:not([multiple]) legend,select:not([multiple]) optgroup::label{padding:8px
 @media print{
 .side,.top,.tabbar,.leadbar,.bulk{display:none}
 }
+/* Fase BB: filtro de varias opciones (Ui::multi): campo desplegable con casillas dentro del panel «Filtros» */
+.ms{position:relative;min-width:0}
+.ms__b{display:flex;align-items:center;gap:8px;min-height:38px;padding:8px 12px;border:1px solid var(--field);border-radius:var(--r-in);background:var(--surface);cursor:pointer;list-style:none}
+.ms__b::-webkit-details-marker{display:none}
+.ms__v{flex:1;min-width:0;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ms__b .ic{width:16px;height:16px;flex:none;color:var(--ink-3);transition:transform .15s}
+.ms[open] .ms__b .ic{transform:rotate(180deg)}
+.ms[open] .ms__b,.ms__b:focus-visible{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);outline:0}
+.ms.is-on .ms__b{border-color:var(--accent-line);background:var(--accent-tint)}
+.ms__p{position:absolute;left:0;top:calc(100% + 4px);z-index:6;display:flex;flex-direction:column;gap:2px;min-width:100%;width:max-content;max-width:min(320px,calc(100vw - 48px));padding:6px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);box-shadow:var(--shadow-pop);max-height:264px;overflow:auto;scrollbar-width:thin}
+.ms__o{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 8px;border-radius:var(--r-sm);color:var(--ink-2);cursor:pointer}
+.ms__o:hover{background:var(--sunk);color:var(--ink)}
+.ms__o input{width:16px;height:16px;margin:0;flex:none;accent-color:var(--accent)}
+.ms__o span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ms__o small{color:var(--ink-3);font-size:var(--fs-xs);font-variant-numeric:tabular-nums}
+.ms__o:has(input:checked){color:var(--ink);font-weight:500}
+@media (pointer:coarse){.ms__b,.ms__o{min-height:44px}}
+/* Exportar (fase BB): menú de formatos con una línea de ayuda por opción */
+.dd__panel:has(.dd__item--2){min-width:290px}
+.dd__item--2{min-height:56px;align-items:center}
+.dd__t{display:flex;flex-direction:column;gap:2px;padding:8px 0;line-height:1.25}
+.dd__t small{color:var(--ink-3);font-size:var(--fs-sm)}
+.dd--exp>.btn .ic:last-child{width:14px;height:14px;margin-left:-2px}
+.bulk .dd__panel--up{left:auto;right:0}
+.ms--long .ms__p{max-height:320px}

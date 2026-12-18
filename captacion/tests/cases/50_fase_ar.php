@@ -58,7 +58,7 @@ return static function (array $ctx): void {
     $l = $s->get('/leads')['body'];
     T::ok(str_contains($l, 'class="lrow"') && str_contains($l, 'class="fbar lbar"') && str_contains($l, 'data-fpop') && str_contains($l, 'data-apply') && !str_contains($l, 'filters-toggle'), 'Leads: pestañas de temperatura, búsqueda y «Filtros» en una sola fila');
     T::ok(!str_contains($l, 'Guardar vista</button>'), '  sin filtros no se ofrece «Guardar vista» (no habría nada que guardar)');
-    T::ok(str_contains($l, 'aria-label="Más acciones"') && str_contains($l, 'Exportar CSV') && str_contains($l, '>Mostrar</button>') && !str_contains($l, 'aria-label="Densidad"><button'), '  Exportar e Importar en «Más», densidad y columnas en «Mostrar»');
+    T::ok(str_contains($l, 'aria-label="Más acciones"') && str_contains($l, 'name="fmt" value="csv"') && str_contains($l, '>Mostrar</button>') && !str_contains($l, 'aria-label="Densidad"><button'), '  Exportar e Importar en «Más», densidad y columnas en «Mostrar»');
     $lf = $s->get('/leads?pf=owner_operator&from=2026-11-01')['body'];
     T::ok(str_contains($lf, 'Guardar vista</button>') && str_contains($lf, 'Desde el 1 nov 2026') && preg_match('#fpop fpop--wide has-on.*?<b class="badge">2</b>#s', $lf) === 1, '  con filtros: «Guardar vista», chips legibles («Desde el 1 nov 2026») y el botón cuenta 2');
     foreach (['/tabla', '/calendario', '/cronologia'] as $route) {

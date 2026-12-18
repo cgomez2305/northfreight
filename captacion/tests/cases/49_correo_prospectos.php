@@ -170,7 +170,7 @@ return static function (array $ctx): void {
     $p = $s->get('/prospectos/correos')['body'];
     T::ok(str_contains($p, 'Correos a prospectos') && str_contains($p, 'Flotas grandes') && str_contains($p, 'Rechazos') && str_contains($p, 'name="cap_hour"'), 'lista de campañas con ajustes de envío');
     $f = $s->get('/prospectos/correos/nueva?inicio=owner')['body'];
-    T::ok(str_contains($f, 'Dispatch for {empresa}') && str_contains($f, '<option value="1" selected') && str_contains($f, 'saldr') && str_contains($f, 'data-var="{flota}"'), 'nueva campaña desde el texto de owner-operators: segmento, conteo y variables');
+    T::ok(str_contains($f, 'Dispatch for {empresa}') && str_contains($f, 'name="fl[]" value="1" checked') && str_contains($f, 'saldr') && str_contains($f, 'data-var="{flota}"'), 'nueva campaña desde el texto de owner-operators: segmento, conteo y variables');
     $csrf = $s->csrfOf($f);
     $r = $s->post('/prospectos/correos/nueva', ['_csrf' => $csrf, 'do' => 'save', 'name' => 'Owners TX', 'subject' => 'Dispatch for {empresa}', 'body' => 'Hello from NorthStar, a dispatch desk for {empresa}.', 'fl' => '1', 'us' => 'TX']);
     $loc = Infra::header($r, 'location');

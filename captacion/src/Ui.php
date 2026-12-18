@@ -183,4 +183,56 @@ final class Ui
     {
         return '<button class="info" type="button" aria-label="Qué mide: ' . self::e($t) . '" data-tip="' . self::e($t) . '">' . self::icon('info') . '</button>';
     }
+
+    /**
+     * Fase BB: filtro de VARIAS opciones dentro del panel «Filtros»: un campo que se despliega (details/summary, funciona sin JS) con una casilla por opción
+     * (`name[]`). El resumen dice «Todas», las elegidas o «Caliente y 2 más»; panel.js lo actualiza al marcar y aplica los filtros al cerrar el panel.
+     * @param array<string,string> $opts valor => etiqueta @param list<string> $sel elegidas @param array<string,int> $counts conteo opcional por opción
+     */
+    /**
+     * Opciones de formato de una exportación (fase BB): tres botones `fmt` para un formulario POST ya abierto dentro de un menú `.dd__panel`.
+     * Con $formaction, cada botón envía a esa ruta con ?fmt= (la barra de selección masiva usa su propio `name="do"`).
+     */
+    public static function exportItems(string $formaction = '', string $what = '', array $only = []): string
+    {
+        $items = ['xlsx' => ['table', 'Excel (.xlsx)', 'Con formato y hoja de resumen'], 'csv' => ['file', 'CSV', 'Texto plano, para cualquier programa'], 'json' => ['database', 'JSON', 'Para integraciones']];
+        $h = '';
+        foreach ($only ? array_intersect_key($items, array_flip($only)) : $items as $fmt => [$ic, $t, $hint]) {
+            $attr = $formaction !== '' ? ' name="do" value="export" formaction="' . self::e($formaction . (str_contains($formaction, '?') ? '&' : '?') . 'fmt=' . $fmt) . '"' : ' name="fmt" value="' . $fmt . '"';
+            $h .= '<button class="dd__item dd__item--2" type="submit"' . $attr . ($what !== '' ? ' aria-label="' . self::e('Descargar ' . $what . ' en ' . $t) . '"' : '') . '>' . self::icon($ic) . '<span class="dd__t">' . self::e($t) . '<small>' . self::e($hint) . '</small></span></button>';
+        }
+        return $h;
+    }
+
+    /**
+     * Botón «Exportar» con menú de formatos (fase BB). $hidden = campos ocultos del POST (el _csrf incluido).
+     * @param array<string,string> $hidden
+     */
+    public static function exportMenu(string $id, string $action, array $hidden, string $label = 'Exportar', string $btn = 'btn btn--secondary', string $what = '', bool $up = false, array $only = []): string
+    {
+        $h = '<div class="dd dd--exp" data-dd><button class="' . self::e($btn) . '" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="' . self::e($id) . '"' . ($what !== '' ? ' aria-label="' . self::e($label . ': ' . $what) . '"' : '') . '>'
+            . self::icon('download') . '<span class="btn__t">' . self::e($label) . '</span>' . self::icon('chevron-down') . '</button>'
+            . '<div class="dd__panel' . ($up ? ' dd__panel--up' : '') . '" id="' . self::e($id) . '" hidden><form method="post" action="' . self::e($action) . '"><p class="dd__head"><b>Descargar como</b>' . ($what !== '' ? '<small>' . self::e($what) . '</small>' : '') . '</p>';
+        foreach ($hidden as $k => $v) {
+            $h .= '<input type="hidden" name="' . self::e($k) . '" value="' . self::e($v) . '">';
+        }
+        return $h . self::exportItems('', $what, $only) . '</form></div></div>';
+    }
+
+    public static function multi(string $name, string $label, array $opts, array $sel, string $all = 'Todas', array $counts = [], bool $long = false, bool $recount = false): string
+    {
+        $sel = array_values(array_filter($sel, static fn($v) => isset($opts[$v])));
+        $names = array_map(static fn($v) => $opts[$v], $sel);
+        $sum = !$sel ? $all : (count($sel) <= 2 ? implode(', ', $names) : $names[0] . ' y ' . (count($sel) - 1) . ' más');
+        // etiqueta visible arriba como en los demás campos (.field); el resumen lleva la misma etiqueta para lectores de pantalla
+        $h = '<div class="field"><span aria-hidden="true">' . self::e($label) . '</span>'
+            . '<details class="ms' . ($long ? ' ms--long' : '') . ($sel ? ' is-on' : '') . '" data-ms' . ($recount ? ' data-recount' : '') . ' data-all="' . self::e($all) . '">'
+            . '<summary class="ms__b"><span class="sr">' . self::e($label) . ': </span><span class="ms__v" data-ms-v>' . self::e($sum) . '</span>' . self::icon('chevron-down') . '</summary>'
+            . '<div class="ms__p" role="group" aria-label="' . self::e($label) . '">';
+        foreach ($opts as $v => $l) {
+            $h .= '<label class="ms__o"><input type="checkbox" name="' . self::e($name) . '[]" value="' . self::e($v) . '"' . (in_array((string) $v, $sel, true) ? ' checked' : '') . '>'
+                . '<span>' . self::e($l) . '</span>' . (isset($counts[$v]) ? '<small>' . self::e(number_format($counts[$v], 0, ',', '.')) . '</small>' : '') . '</label>';
+        }
+        return $h . '</div></details></div>';
+    }
 }

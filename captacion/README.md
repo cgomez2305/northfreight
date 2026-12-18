@@ -1260,3 +1260,80 @@ En el riel, `--rail-ink` / `--rail-ink-2` / `--rail-ink-3` dan 15,4 / 9,5 / 5,8,
 - axe-core (WCAG 2.1 AA) sin violaciones y sin desborde horizontal en 21 pantallas, en claro y oscuro a 1440 px y a 390 px.
 - Capturas revisadas a 1440, 1280, 1024 y 390.
 - Pendiente: Safari y Firefox (la máscara de la estrella y `text-wrap` degradan sin romper).
+
+## 38. Filtros de varias opciones y exportación a Excel, CSV y JSON (fase BB, 2026-12-18)
+
+Carlos: «que el filtro pueda seleccionar 2 o 3 opciones y que la exportación sea en Excel o más formatos, organizada y con estilo».
+
+**Filtros de varias opciones:**
+- **Dónde:**
+  - Leads, Tabla, Calendario y Cronología: Temperatura, Perfil, Etapa, Fuente, Equipo, Estado (EE. UU.) e Idioma.
+  - Prospectos: Estado y Flota.
+  - Segmento de las campañas de correo: Estado y Flota.
+  - Responsable, fechas y casillas sueltas siguen con un solo valor.
+- **Control:** `Ui::multi()` es un `<details>` con casillas.
+  - La etiqueta va arriba, como en los demás campos.
+  - La lista flota debajo, con el número de registros por opción cuando se conoce.
+  - El botón resume lo elegido: «Caliente, Tibio» o «Texas y 2 más».
+  - Se cierra con Esc o con un clic fuera.
+- **Cuándo se aplica:**
+  - En el panel «Filtros», al cerrarlo (clic fuera, Esc o «Aplicar»), para poder marcar varias opciones sin recargar.
+  - En las campañas, al cerrar la lista se recuentan los destinatarios.
+- **URL:** `t=hot,warm`, un parámetro con las opciones separadas por comas.
+  - Sirve igual para vistas guardadas, chips, enlaces y exportaciones.
+  - Sin JS el formulario envía `t[]=hot&t[]=warm`, y el servidor acepta las dos formas.
+  - `LeadQuery::multi()` valida cada valor con su lista blanca y quita repetidos.
+  - `LeadQuery::vals()` devuelve la lista.
+- **SQL:**
+  - Con un solo valor, `= ?`; con varios, `IN (…)`.
+  - Equipo y tramos de flota se unen con `OR`.
+  - Los distintos filtros se siguen combinando con `AND`.
+- **Pestañas de temperatura (Lista y Tabla):** marcan todas las temperaturas elegidas en el panel. Hacer clic en una sigue dejando solo esa.
+
+**Exportación en tres formatos (`Export`, `Xlsx`):**
+- **Dónde:**
+  - Leads: menú «Más», con lo filtrado.
+  - Tabla: menú «Más», con las columnas visibles en su orden.
+  - Barra de selección (Lista y Tabla).
+  - Dashboard: el periodo elegido.
+  - Prospectos, Actividad y Reportes: cada tabla, más «Exportar reporte» con todas las tablas.
+  - Todos ofrecen el menú **Excel (.xlsx) · CSV · JSON**.
+- **Excel**, generado sin dependencias (ZIP y XML propios en `src/Services/Xlsx.php`):
+  - Una hoja de datos con título, contexto (fecha, filas y filtros), encabezado navy fijo al desplazarse y filtro automático.
+  - Bandas alternas por formato condicional, que siguen bien al ordenar.
+  - Anchos de columna según el contenido y ajuste a una página de ancho al imprimir, con pie «Página X de N».
+  - Valores reales: números, fechas y horas de Excel, y porcentajes. Se pueden sumar, ordenar y filtrar.
+  - Temperatura en color.
+  - Identificadores (USDOT, MC), teléfonos y códigos quedan como texto.
+  - Una hoja **«Resumen»**: qué se exportó, cuándo, cuántas filas, filtros aplicados en palabras (`LeadQuery::describe()`) y conteos con porcentaje por temperatura, etapa, fuente, perfil y estado (por estado de la lista y resultado en prospectos).
+  - Una celda que empieza por «=» va como texto, nunca como fórmula.
+  - El reporte completo trae una hoja por tabla.
+- **CSV:** byte a byte igual que antes (BOM, comas, protección contra fórmulas), salvo el equipo de los leads, que ahora sale con su nombre («Dry van») en lugar del código.
+  - Sin `fmt` todas las rutas siguen devolviendo CSV, así que los enlaces y llamadas anteriores no cambian.
+  - El reporte completo no existe en CSV porque tiene varias tablas.
+- **JSON:**
+  - Estructura: `{export, generated_at, zone, filters, count, rows}`, con un objeto por fila cuyas claves son los encabezados.
+  - Los números van como números y las listas como listas.
+  - Con varias tablas, cada una va en `tables`.
+- **Formato:** llega en `fmt` (POST, o `?fmt=` en los botones de la barra de selección, que ya usan `name="do"`).
+  - Mismos permisos y límites de siempre: 20 exportaciones de leads por hora y usuario; la actividad pide confirmar identidad; el lector no exporta.
+  - La actividad anota el formato (`fmt`).
+- **Estilos:** menú con una línea de ayuda por formato (`.dd__item--2`) y control de varias opciones (`.ms`), en `ctl.css` (diferida). No se tocó la primera pantalla: el dashboard sigue ≤ 45.000 B.
+
+**Pruebas:**
+- `56_fase_bb`:
+  - Filtros de varias opciones (lectura, SQL, etiquetas, Prospectos y segmentos).
+  - Tipos de columna y CSV idéntico.
+  - JSON y Excel válido: ZIP consistente, XML bien formado, panel fijo, filtro, fechas reales, fórmulas como texto, resumen. Si hay python3 con openpyxl, se abre con openpyxl.
+  - Descargas por HTTP en cada pantalla.
+  - El lector no puede exportar.
+- Ajustadas `48`, `49`, `50` y `51` al nuevo marcado.
+
+**Verificación:**
+- Los .xlsx de Leads, Tabla, selección, Prospectos y Reporte completo se abrieron con openpyxl y se renderizaron con LibreOffice.
+- axe-core sin violaciones con los paneles y menús abiertos (Tabla, Leads, Prospectos, Reportes, Dashboard y Nueva campaña) en claro y oscuro a 1440 y 390 px.
+- Sin desborde horizontal a 360 px.
+
+**Pendiente:**
+- Probar en Excel de Windows y Mac y en Numbers.
+- Safari y Firefox: el `<details>` funciona, pero no se revisó el aspecto.

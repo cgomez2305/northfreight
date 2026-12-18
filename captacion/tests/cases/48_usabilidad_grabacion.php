@@ -52,7 +52,7 @@ return static function (array $ctx): void {
     }
     $p = $s->get('/prospectos')['body'];
     T::ok(str_contains($p, '<form class="pbar" id="filters"') && str_contains($p, 'data-fpop') && str_contains($p, 'aria-controls="fpop-p"') && str_contains($p, '<span class="btn__t">Filtros</span>'), 'prospectos: una sola barra con búsqueda y un botón «Filtros» que agrupa estado, flota y autoridad');
-    T::ok(str_contains($p, 'name="us"') && str_contains($p, 'name="fl"') && str_contains($p, 'name="ag"') && str_contains($p, '<div class="filters__a"><button class="btn btn--secondary btn--sm"'), '  los tres filtros siguen ahí (con «Aplicar» secundario para teclado y sin JS)');
+    T::ok(str_contains($p, 'name="us[]"') && str_contains($p, 'name="fl[]"') && str_contains($p, 'name="ag"') && str_contains($p, '<div class="filters__a"><button class="btn btn--secondary btn--sm"'), '  los tres filtros siguen ahí (con «Aplicar» secundario para teclado y sin JS)');
     T::ok(str_contains($p, 'data-rules') && str_contains($p, 'Reglas de las llamadas en frío') && !str_contains($p, 'class="pq"'), '  reglas en un botón con panel y sin la franja de estado duplicada');
     T::ok(str_contains($p, 'data-qd hidden') && str_contains($p, 'data-days="1"') && str_contains($p, 'data-days="7"'), '  siguiente intento con atajos «Mañana», «En 3 días» y «En 1 semana» (visibles solo con JS)');
     T::ok(!str_contains($p, 'class="fchips"'), '  sin filtros activos no hay chips');

@@ -47,6 +47,8 @@ final class Prospects
     ];
     public const PER = [25, 50, 100];
     public const FLEETS = ['1' => '1 unidad', '2-5' => '2 a 5', '6+' => '6 o más'];
+    /** Condición SQL de cada tramo de flota (fase BB: se combinan con OR). */
+    private const FLEET_SQL = ['1' => 'p.fleet_size = 1', '2-5' => 'p.fleet_size BETWEEN 2 AND 5', '6+' => 'p.fleet_size >= 6'];
     public const AGES = [3 => '3 meses o menos', 6 => '6 meses o menos', 12 => '12 meses o menos'];
 
     private static function fail(string $msg): array
@@ -78,10 +80,10 @@ final class Prospects
     {
         $s = static fn(string $k, int $max = 80): string => is_string($in[$k] ?? null) ? mb_substr(trim($in[$k]), 0, $max) : '';
         $tab = $s('tab', 20);
-        $us = strtoupper($s('us', 2));
         $ag = (int) $s('ag', 3);
         return [
-            'tab' => isset(self::TABS[$tab]) ? $tab : 'today', 'q' => $s('q', 100), 'us' => isset(UsStates::NAMES[$us]) ? $us : '', 'fl' => isset(self::FLEETS[$s('fl', 3)]) ? $s('fl', 3) : '',
+            'tab' => isset(self::TABS[$tab]) ? $tab : 'today', 'q' => $s('q', 100), 'us' => LeadQuery::multi($in['us'] ?? null, static fn(string $v): ?string => isset(UsStates::NAMES[strtoupper($v)]) ? strtoupper($v) : null),
+            'fl' => LeadQuery::multi($in['fl'] ?? null, static fn(string $v): ?string => isset(self::FLEETS[$v]) ? $v : null),
             'ag' => isset(self::AGES[$ag]) ? $ag : 0, 'ph' => $s('ph', 4) === 'mail' ? 'mail' : '', 'now' => $s('now', 1) === '1' ? '1' : '',
         ];
     }
@@ -136,16 +138,16 @@ final class Prospects
                     $params[] = $f['tab'];
             }
         }
-        if ($f['us'] !== '') {
-            $w[] = 'p.state = ?';
-            $params[] = $f['us'];
+        if ($f['us'] !== '') {   // fase BB: uno o varios estados («TX,FL»)
+            $us = LeadQuery::vals($f, 'us');
+            $w[] = count($us) === 1 ? 'p.state = ?' : 'p.state IN (' . implode(',', array_fill(0, count($us), '?')) . ')';
+            $params = array_merge($params, $us);
         }
-        if ($f['fl'] === '1') {
-            $w[] = 'p.fleet_size = 1';
-        } elseif ($f['fl'] === '2-5') {
-            $w[] = 'p.fleet_size BETWEEN 2 AND 5';
-        } elseif ($f['fl'] === '6+') {
-            $w[] = 'p.fleet_size >= 6';
+        if ($f['fl'] !== '') {   // uno o varios tramos de flota, unidos con OR
+            $fl = array_values(array_filter(array_map(static fn(string $v): ?string => self::FLEET_SQL[$v] ?? null, LeadQuery::vals($f, 'fl'))));
+            if ($fl) {
+                $w[] = '(' . implode(' OR ', $fl) . ')';
+            }
         }
         if ($f['ag'] > 0) {
             $w[] = 'p.authority_granted_at >= ?';

@@ -14,6 +14,8 @@ namespace Captacion\Controllers;
 use Captacion\Clock;
 use Captacion\Db;
 use Captacion\QueryTimeout;
+use Captacion\Services\Assignment;
+use Captacion\Services\Export;
 use Captacion\Services\ActivityLog;
 use Captacion\Services\Fmt;
 use Captacion\Services\LeadCalendar;
@@ -88,9 +90,13 @@ final class ModosController extends Responder
         $f = LeadQuery::filters($q);
         $paging = LeadTable::paging($q);
         $cols = Prefs::tableColumns((int) $user['id']);
-        $r = LeadTable::csv($f, $paging, $cols, $ids);
-        ActivityLog::record('leads_export', (int) $user['id'], 'lead', null, ['rows' => $r['rows'], 'scope' => $ids !== null ? 'selection' : 'filters', 'mode' => 'tabla', 'filters' => $f, 'cols' => $cols]);
-        self::download('leads-tabla-' . ($ids !== null ? 'seleccion' : 'filtro') . '-' . gmdate('Ymd-His') . '.csv', 'text/csv; charset=utf-8', $r['csv']);
+        $fmt = Export::fmt($_POST['fmt'] ?? $_GET['fmt'] ?? null);
+        $t = LeadTable::table($f, $paging, $cols, $ids);
+        ActivityLog::record('leads_export', (int) $user['id'], 'lead', null, ['rows' => count($t['rows']), 'fmt' => $fmt, 'scope' => $ids !== null ? 'selection' : 'filters', 'mode' => 'tabla', 'filters' => $f, 'cols' => $cols]);
+        self::sendExport(Export::file($fmt, 'leads-tabla-' . ($ids !== null ? 'seleccion' : 'filtro') . '-' . gmdate('Ymd-His'), [['name' => 'Leads', 'header' => $t['header'], 'rows' => $t['rows']]], [
+            'title' => 'Tabla de leads', 'filters' => $ids !== null ? [['Selección', count($ids) . ' leads marcados en la tabla']] : LeadQuery::describe($f, Assignment::admins()),
+            'group' => ['Temperatura', 'Etapa', 'Fuente', 'Perfil', 'Estado', 'Responsable'],
+        ]));
     }
 
     /** POST /tabla/cols (formulario, funciona sin JS): elegir columnas, subir o bajar una, o restablecer. Se guarda por usuario en `tcols`. */
