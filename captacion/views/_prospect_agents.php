@@ -11,7 +11,7 @@ $qsNow = ltrim(Ui::qs($qsBase), '?');
 $sel = ($f['ow'] ?? '') !== '' && ctype_digit((string) $f['ow']) ? [(string) $f['ow']] : [];
 ?>
 <section class="card pag" aria-labelledby="pag-h">
-  <header class="card__h"><h2 class="label" id="pag-h">Agentes de llamadas · hoy</h2><a class="link" href="/config?tab=usuarios">Gestionar agentes</a></header>
+  <header class="card__h"><h2 class="label" id="pag-h">Agentes de llamadas · hoy</h2><?php if (!empty($isAdminView)): ?><a class="link" href="/config?tab=usuarios">Gestionar agentes</a><?php endif; ?></header>
   <div class="tw">
     <table class="tbl pag__t">
       <caption class="sr">Trabajo de cada agente hoy (día de Nueva York)</caption>

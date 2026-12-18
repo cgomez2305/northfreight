@@ -21,7 +21,7 @@ final class Invites
 {
     public const TTL = 172800;   // 48 h
     /** Roles que se invitan desde Configuración > Usuarios (los administradores no). */
-    public const ROLES = ['caller' => 'Agente de llamadas', 'viewer' => 'Lector de NorthStar'];
+    public const ROLES = ['caller' => 'Agente de llamadas', 'supervisor' => 'Supervisor de agentes', 'viewer' => 'Lector de NorthStar'];
 
     /** @return list<array> las cuentas invitadas (lectores y agentes) con su estado */
     public static function viewers(): array
@@ -29,7 +29,7 @@ final class Invites
         return Db::all(
             "SELECT u.id, u.name, u.email, u.role, u.is_active, u.last_login_at, u.totp_confirmed_at, u.created_at, u.deactivated_at,
                     (SELECT MAX(i.expires_at) FROM user_invites i WHERE i.user_id = u.id AND i.used_at IS NULL) AS invite_until
-               FROM users u WHERE u.role IN ('viewer', 'caller') AND u.deleted_at IS NULL ORDER BY u.role, u.id DESC"
+               FROM users u WHERE u.role IN ('viewer', 'caller', 'supervisor') AND u.deleted_at IS NULL ORDER BY u.role, u.id DESC"
         );
     }
 

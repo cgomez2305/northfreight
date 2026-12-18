@@ -12,6 +12,7 @@ require dirname(__DIR__) . '/src/bootstrap.php';
 use Captacion\Controllers\ActividadController;
 use Captacion\Controllers\AjaxController;
 use Captacion\Controllers\AuthController;
+use Captacion\Controllers\GuionesController;
 use Captacion\Controllers\ComunicacionesController;
 use Captacion\Controllers\ConfigController;
 use Captacion\Controllers\DatosController;
@@ -151,10 +152,12 @@ switch (true) {
         ActividadController::route($m[1] ?? null);
     case preg_match('#^/prospectos/correos(?:/(nueva|ajustes|\d{1,12})(?:/([a-z]{4,10}))?)?$#', $path, $m) === 1:   // fase AQ: correos en lote a prospectos
         ProspectMailController::route(($m[1] ?? '') !== '' ? $m[1] : null, ($m[2] ?? '') !== '' ? $m[2] : null);
-    case preg_match('#^/prospectos(?:/(export|add|import|llamar|assign|unassign|\d{1,12})(?:/(result|convert|reopen|reveal))?)?$#', $path, $m) === 1:
+    case preg_match('#^/prospectos(?:/(export|add|import|llamar|assign|unassign|listas|\d{1,12})(?:/(result|convert|reopen|reveal|dial|\d{1,12}))?)?$#', $path, $m) === 1:
         ProspectosController::route(($m[1] ?? '') !== '' ? $m[1] : null, ($m[2] ?? '') !== '' ? $m[2] : null);
     case preg_match('#^/referidos(?:/(new|confirm|module|\d{1,12})(?:/([a-z]{3,10}))?)?$#', $path, $m) === 1:
         ReferidosController::route(($m[1] ?? '') !== '' ? $m[1] : null, ($m[2] ?? '') !== '' ? $m[2] : null);
+    case preg_match('#^/guiones(?:/(nuevo|general|\d{1,12})(?:/(guardar|publicar|retirar|borrar|restaurar))?)?$#', $path, $m) === 1:   // fase BD: guiones del supervisor
+        GuionesController::route(($m[1] ?? '') !== '' ? $m[1] : null, ($m[2] ?? '') !== '' ? $m[2] : null);
     case preg_match('#^/vacantes(?:/(new|\d{1,12})(?:/([a-z]{3,10}))?)?$#', $path, $m) === 1:
         VacantesController::route(($m[1] ?? '') !== '' ? $m[1] : null, ($m[2] ?? '') !== '' ? $m[2] : null);
     case $path === '/resultados':

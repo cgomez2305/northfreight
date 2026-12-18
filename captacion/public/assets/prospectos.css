@@ -1,12 +1,9 @@
-/* NorthStar Captación · prospectos FMCSA (/prospectos). Se carga solo en esa pantalla, encima de panel.css. Sin estilos en línea (CSP). Móvil primero: se llama desde el celular. */
-/* Q5a: reglas que estaban en panel.css y solo usa esta pantalla */
+/* Prospectos (/prospectos y Modo llamada), sobre panel.css. Fases: Q4a, AP, AU, AV, BC, BD. */
 .steps{display:flex;flex-direction:column;gap:12px;margin-top:10px;text-align:left;width:min(560px,100%)}
 .steps li{display:flex;gap:14px;padding:14px;border-radius:var(--r-card);background:var(--sunk)}
 .steps b{display:block;color:var(--ink)}
 .steps p{font-size:var(--fs-sm);max-width:none}
 .steps__n{width:28px;height:28px;border-radius:50%;background:var(--surface);color:var(--ink-2);display:grid;place-items:center;font:500 var(--fs-sm) var(--f-sans);font-variant-numeric:tabular-nums;flex:none}
-/* Cabecera compacta (revisión de la grabación del 2026-11-24: en un portátil de 690 px de alto la primera fila empezaba a 545 px):
-   reglas como botón con panel, estado de la búsqueda bajo el subtítulo y una sola barra de búsqueda con «Filtros» agrupados en un panel */
 .page-head--p .pstat{margin-top:6px}
 .pstat{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;font-size:var(--fs-sm);color:var(--ink-3)}
 .rules{position:relative}
@@ -72,7 +69,6 @@
 .pc__mail dd.mono,.pc__num.mono{font-family:var(--f-sans);font-size:var(--fs-md)}
 .pc__num.mono{font-variant-numeric:tabular-nums}
 
-/* Cola de llamadas (rediseño de Prospectos): una fila por prospecto; al abrirla, panel de llamada a la izquierda y datos a la derecha */
 .perpage{display:flex;align-items:center;gap:8px;font-size:var(--fs-sm);color:var(--ink-3)}
 .perpage select{min-height:40px;width:auto;padding:0 30px 0 8px;border:1px solid var(--field);border-radius:var(--r-ctl);background-color:var(--surface)}
 .pr-head,.pr__s{display:grid;grid-template-columns:148px minmax(0,1.8fr) minmax(0,1.6fr) 88px 104px 156px 20px;gap:14px;align-items:center}
@@ -111,7 +107,6 @@
   .pr__side{padding-left:0;border-left:0;border-top:1px solid var(--line);padding-top:14px}
 }
 @media (prefers-reduced-motion:reduce){.pr__chev .ic{transition:none}}
-/* Siguiente intento: atajos de fecha (solo con JS; sin JS queda el selector de fecha) */
 .pc__next{display:flex;flex-direction:column;gap:6px}
 .pc__next>label{font-size:var(--fs-sm);font-weight:500;color:var(--ink-2)}
 .qd{display:flex;gap:6px;flex-wrap:wrap}
@@ -121,7 +116,6 @@
 @media (pointer:coarse){.qd button{min-height:44px}}
 .pr__rep{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-xs);font-weight:500;color:var(--accent-ink)}
 .pr__rep .ic{width:13px;height:13px}
-/* Fase AU: meta diaria, prioridad, guion, datos de la llamada, hora de rellamada y Modo llamada */
 .pgoal{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;margin:4px 0 14px;font-size:var(--fs-sm);color:var(--ink-2)}
 .pgoal__n b{font-size:var(--fs-md);color:var(--ink);font-variant-numeric:tabular-nums}
 .pgoal__bar{flex:0 1 180px;height:6px;border-radius:var(--r-pill);background:var(--sunk);overflow:hidden}
@@ -164,13 +158,11 @@
 @media (min-width:1000px){.pcall__b{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:760px){.pr__st{align-items:flex-end}}
 .pcall .pc__qg{grid-template-columns:repeat(2,minmax(0,1fr))}
-/* Fase AV: llamada por Vonage en curso y resultado sugerido */
 .pc__tel{font-size:var(--fs-sm)}
 .vcall{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;flex-basis:100%;padding-top:6px}
 .vcall__st{font-weight:500;color:var(--ink)}
 .vcall__t{color:var(--ink-3);font-variant-numeric:tabular-nums}
 .rbtn.is-suggested{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
-/* Fase BC: agentes de llamadas (solo administradores) */
 .pag{margin-bottom:16px}
 .pag__t th[scope=col]:not(:first-child),.pag__t td{text-align:right;font-variant-numeric:tabular-nums}
 .pag__f{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr) minmax(0,1.4fr) auto;align-items:end;gap:12px 14px;padding:14px 18px 4px}
@@ -179,3 +171,21 @@
 .pag__n{padding:8px 18px 16px;margin:0}
 @media (max-width:900px){.pag__f{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pag__f .check{padding-top:0}}
 @media (max-width:560px){.pag__f{grid-template-columns:minmax(0,1fr)}}
+.plists{margin:0 0 12px}
+.plists__bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.plists__k{font-size:var(--fs-sm);color:var(--ink-3);margin-right:4px}
+.plists__on{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-size:var(--fs-sm);color:var(--ink-2)}
+.plists__on b{color:var(--ink)}
+.myday{margin:0 0 14px;padding:0 16px}
+.myday>summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;min-height:44px;padding:10px 0;cursor:pointer;list-style:none}
+.myday>summary::-webkit-details-marker{display:none}
+.myday__t{font-weight:600;color:var(--ink)}
+.myday__g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px;padding:4px 0 14px;border-top:1px solid var(--line)}
+.myday__h{margin:12px 0 6px;font-size:var(--fs-sm);font-weight:600;color:var(--ink-2)}
+.myday__l{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.myday__l li{display:grid;gap:1px;font-size:var(--fs-sm)}
+.myday__l a{font-weight:500}
+.pf-units{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (max-width:700px){.myday__g{grid-template-columns:minmax(0,1fr)}}
+.fpop--wide .pf-units{grid-column:1/-1}
+.pc__dmsg{font-size:var(--fs-sm);color:var(--ink-2)}.pc__dmsg:empty{display:none}

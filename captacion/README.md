@@ -1398,3 +1398,92 @@ Carlos: «usuarios para los que hacen las llamadas en frío, con los permisos qu
 - Nada impide copiar a mano lo que se ve en pantalla (razón social, USDOT o un número revelado). Por eso el número enmascarado, los topes y el registro, y por eso conviene Vonage.
 - No hay marca de agua por agente.
 - Las métricas por agente están en Prospectos (hoy); no hay una tabla por agente en Reportes.
+
+## 40. Listas de llamada, guiones del supervisor y apps de llamadas (fase BD, 2026-12-18)
+
+Carlos: «facilitarle la vida a la persona que hace las llamadas: si solo quiere llamar a los que tengan más de 5 unidades, que cree un tablero aparte con esa data, le permita llamarlos y llevar los registros de manera organizada; que si Jhonatan, que es el jefe, quiere pasarle el guion, lo pueda hacer de la manera correcta; y que el CRM se pueda conectar con cualquier app de llamadas del rubro». Eligió el rol Supervisor para Jhonatan y RingCentral, Aircall, Dialpad, JustCall y OpenPhone, más una conexión genérica.
+
+Migración `024_listas_guiones_apps.sql` (`php captacion/bin/migrate.php`):
+- `users.role` admite `supervisor`.
+- Tablas nuevas: `prospect_lists`, `prospect_scripts`, `prospect_script_versions` y `dialer_calls`.
+
+**Filtro por unidades y listas de llamada («tableros»)**
+- En Filtros de Prospectos hay **Unidades mínimas** y **Unidades máximas** (`mu`, `xu`; por ejemplo, 6 o más = «más de 5»). Funcionan con el alcance del agente y salen como chip.
+- **Guardar como lista** guarda los filtros actuales con un nombre. Las listas aparecen como pestañas sobre la cola, con su cuenta «llamables ahora / total».
+- Al abrir una lista (`?l=ID`), el botón principal pasa a **«Llamar esta lista»** y el Modo llamada recorre solo esa lista (`/prospectos/llamar?l=ID`, también al saltar).
+- Cada usuario tiene hasta 20 listas propias. Administrador y supervisor pueden **compartir** una lista con todos los agentes.
+- Una lista compartida nunca amplía el alcance: cada agente ve solo sus asignados que cumplen los filtros.
+- Los filtros de administración («solo con correo», «agente») no se guardan en las listas de un agente.
+- Solo el dueño borra su lista. Administrador y supervisor también borran las compartidas.
+
+**«Mi día»**
+- Panel plegable sobre la cola con dos columnas:
+  - **Rellamadas de hoy:** «Sin respuesta», «Conversó» e «Interesado» con siguiente intento hoy o vencido, con la hora local del prospecto.
+  - **Tus llamadas de hoy:** resultado y hora.
+- Respeta el alcance del agente. Cada nombre lleva a ese prospecto.
+
+**Rol supervisor (el jefe del equipo de llamadas)**
+- Se invita desde Configuración > Usuarios, con el tipo «Supervisor de agentes», enlace de un solo uso y 2FA.
+- Acceso **denegado por defecto** (`Responder::user(…, $supOk)`). Solo entra en:
+  - **Prospectos** (lista, Modo llamada, registrar, convertir, Vonage, listas, asignar y devolver a la bolsa, reabrir);
+  - **Guiones**;
+  - el tema.
+- Ve los teléfonos (no está enmascarado) y también puede llamar.
+- Configuración, leads, tareas, reportes, actividad, correos en lote, añadir, importar y exportar le dan 403. `/` lleva a `/prospectos`.
+- No tiene campana, buscador ni vistas. La prueba 39 añade su matriz sobre todas las rutas del panel.
+
+**Guiones (`/guiones`)**
+- Para administrador (pestaña «Guiones» en Prospectos) y supervisor (en su menú).
+- **Guion general:** el de siempre, ahora editable también desde aquí; en Configuración > Prospectos hay un enlace.
+- **Guiones dirigidos**, cada uno para:
+  - todos los agentes;
+  - agentes elegidos;
+  - quien llame una lista compartida.
+- **Qué guion ve cada agente**, de mayor a menor prioridad: el de la lista que está llamando, el dirigido a él, el de todos y, al final, el general. Si dos empatan, gana el publicado más reciente.
+- **Borrador y publicación separados:**
+  - «Guardar borrador» no cambia nada para los agentes.
+  - «Guardar y publicar» crea una versión nueva, y los agentes leen **siempre la última versión publicada**, aunque el borrador tenga cambios (la lista avisa «Cambios sin publicar»).
+  - Historial de versiones con «Copiar al borrador», «Retirar» y «Borrar».
+  - El nombre y a quién va se aplican al guardar.
+- **Editor:**
+  - textos en inglés y español con las variables de siempre;
+  - vista previa sobre un prospecto de ejemplo (Lone Star Hauling LLC, Dallas, 6 camiones);
+  - **revisión del texto** que avisa si falta el nombre del agente, NorthStar, la aclaración de que no llama de FMCSA, qué hacer con «no me llames» o si da precios sin decir que son estimaciones. Los avisos no bloquean.
+- En la ficha del prospecto y en el Modo llamada, el guion muestra su nombre y versión.
+- Todo queda en Actividad, en el grupo nuevo «Guiones y listas de llamada».
+
+**Apps de llamadas (`Services\Dialer`)**
+- Se configuran en Configuración > Prospectos > **Apps de llamadas**, que exige identidad confirmada.
+- Opciones de app: RingCentral, Aircall, Dialpad, JustCall, OpenPhone (Quo) u otra.
+- **Clic para llamar** (`tel:`, `callto:` o una plantilla propia `https://…{phone}` o `esquema:…{digits}`):
+  - La plantilla se valida: sin `javascript:`, `data:`, `file:` ni `http`, y sin espacios ni comillas.
+  - Cada prospecto muestra **«Llamar con {app}»**. Si también está Vonage, es la segunda opción, «Con {app}».
+  - El enlace NO va en el HTML: lo entrega `POST /prospectos/{id}/dial` (CSRF) y el navegador lo abre por fetch. No es una redirección porque la CSP `form-action 'self'` bloquearía un formulario que redirige a `tel:`. Sin JS sale una página intermedia con el enlace.
+  - Para un agente aplica las mismas reglas que «Mostrar número»: su prospecto, se puede llamar, horario del estado y **los mismos topes**, que cuentan juntos «Mostrar número» y «Llamar con la app». Para supervisor y administrador basta con «se puede llamar» y horario.
+  - Cada uso queda en Actividad (`prospect_dial`).
+- **Registro de llamadas** (`/api/webhooks/calls.php?t=TOKEN`):
+  - Token de 48 hex, comparado en tiempo constante y regenerable; límite de tasa y bloqueo tras 15 tokens malos; máximo 64 KB.
+  - 503 sin app conectada y 405 si no es POST.
+  - Devuelve la cabecera `Validation-Token` que pide RingCentral al crear la suscripción.
+  - El cuerpo (JSON o formulario) se normaliza sin depender del proveedor: teléfonos (cruzados con los prospectos), id de la llamada (`telephonySessionId`, `call_id`, `id` de `data`…), dirección, duración (también en milisegundos), contestada, correo del agente (si es un usuario activo) y hora de inicio.
+  - Solo se guarda si el teléfono es de un prospecto, y de él solo los 4 últimos dígitos. **No se guardan grabaciones ni transcripciones.**
+  - Idempotente por (app, id de llamada): los eventos siguientes completan duración y estado.
+  - El prospecto muestra «Llamadas por {app}: N · la última…» y la tarjeta de Configuración, las últimas 8.
+- No crea resultados por su cuenta: el agente sigue registrando el resultado en un clic.
+- **SUPUESTOS a confirmar con un evento real de cada app** (no se probó contra ningún proveedor):
+  - los nombres de los campos;
+  - que el webhook de cada app permite una URL con `?t=`;
+  - que su app de escritorio o extensión abre `tel:`;
+  - en Dialpad, que la duración llega en milisegundos (se divide si pasa de 86.400).
+  - Si una app firma sus eventos (Dialpad con JWT, Aircall con token en el cuerpo), esa firma no se verifica: la protección es el token de la URL.
+
+**Pruebas y verificación**
+- `58_listas_guiones_apps`, 96 casos: unidades, listas con alcance, guiones con resolución, versiones y borrador, plantillas, normalizador con formatos tipo Aircall, OpenPhone y RingCentral, idempotencia, «Llamar con la app» con topes, y por HTTP: supervisor, guiones, listas, botón sin `tel:` en la página del agente y webhook.
+- `39_security_o`: matriz del supervisor.
+- axe-core sin violaciones en Prospectos con lista y Modo llamada (agente), Prospectos, Guiones, editor y guion general (supervisor), y Guiones y Configuración > Prospectos (administrador), en claro y oscuro a 1440 y 390 px, sin desborde.
+- CSS de primera pantalla de `/prospectos`: 44.864 B de 45.000. Se acortaron los comentarios de `prospectos.css`; queda muy poco margen.
+
+**Límites conocidos**
+- Las listas guardan filtros, no una selección fija de prospectos.
+- «Mi día» no incluye las llamadas registradas por la app.
+- El supervisor no tiene Reportes: las métricas del equipo son las de la tarjeta «Agentes de llamadas · hoy».

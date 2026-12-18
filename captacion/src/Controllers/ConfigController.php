@@ -87,6 +87,7 @@ final class ConfigController extends Responder
             'prospects/window'    => self::prospectsWindow($user),
             'prospects/calls'     => self::prospectsCalls($user),   // fase AU
             'prospects/script'    => self::prospectsScript($user),
+            'prospects/dialer'    => self::dialerSave($user),   // fase BD: apps de llamadas
             'prospects/automail'  => self::prospectsAutomail($user, false),
             'prospects/automailtest' => self::prospectsAutomail($user, true),
             'canales/meta'        => self::canalesSave($user, 'meta'),
@@ -174,6 +175,8 @@ final class ConfigController extends Responder
                 'pScript' => \Captacion\Services\ProspectScript::get(), 'pAuto' => array_map(static fn($k) => \Captacion\Services\ProspectAutoMail::settings($k), array_combine($ak = array_keys(\Captacion\Services\ProspectAutoMail::KINDS), $ak)),
                 'pAutoStats' => array_map(static fn($k) => \Captacion\Services\ProspectAutoMail::stats($now, $k), array_combine($ak, $ak)),
                 'pBlockers' => \Captacion\Services\ProspectMail::blockers(),
+                'dialer' => \Captacion\Services\Dialer::config(), 'dialerUrl' => \Captacion\Services\Dialer::webhookUrl(), 'dialerRecent' => \Captacion\Services\Dialer::recent(8),
+                'dialerStatus' => Integrations::last('dialer'), 'dialerForm' => null, 'dialerErrors' => [],
             ],
         };
         self::page('config', $user, 'config', [['Configuración', '/config'], [self::TABS[$tab], null]], $over + $vars, $status);
@@ -705,6 +708,19 @@ final class ConfigController extends Responder
         }
         $_SESSION['cfg_once'] = ['kind' => 'link', 'value' => $r['link'], 'name' => mb_substr(trim($name), 0, 120), 'ttl' => '48 horas'];
         self::flash(true, ($role === 'caller' ? 'Cuenta de agente de llamadas creada. Después asígnale prospectos desde Prospectos.' : 'Cuenta de lector creada.') . ' Copia el enlace de invitación ahora: no se vuelve a mostrar.');
+        self::redirect($back);
+    }
+
+    /** Fase BD: app de llamadas (clic para llamar y webhook de registro). Cambio sensible: exige confirmación reciente. */
+    private static function dialerSave(array $user): never
+    {
+        $back = self::guardPost('prospectos', true, '#pd-t');
+        $r = \Captacion\Services\Dialer::save($_POST, (int) $user['id']);
+        if (!$r['ok']) {
+            self::flash(false, $r['msg']);
+            self::index($user, ['dialerForm' => $_POST, 'dialerErrors' => $r['errors']], 422, 'prospectos');
+        }
+        self::flash(true, $r['msg']);
         self::redirect($back);
     }
 

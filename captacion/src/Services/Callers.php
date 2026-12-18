@@ -242,19 +242,67 @@ final class Callers
         if (isset(self::revealed($now)[$prospectId])) {
             return ['ok' => true, 'msg' => 'El número ya está visible.'];
         }
-        $c = self::config();
-        $hour = (int) Db::value("SELECT COUNT(*) FROM activity_log WHERE action = 'prospect_phone_reveal' AND user_id = ? AND created_at >= ?", [$uid, Clock::at($now - 3600)]);
-        $day = (int) Db::value("SELECT COUNT(*) FROM activity_log WHERE action = 'prospect_phone_reveal' AND user_id = ? AND created_at >= ?", [$uid, Prospects::etToUtc(Prospects::etDay($now)) ?? Clock::at($now - 86400)]);
-        if ($hour >= $c['reveal_hour'] || $day >= $c['reveal_day']) {
-            $why = $day >= $c['reveal_day'] ? 'día' : 'hora';
-            if ((int) Db::value("SELECT COUNT(*) FROM activity_log WHERE action = 'caller_reveal_limit' AND user_id = ? AND created_at >= ?", [$uid, Clock::at($now - 3600)]) === 0) {
-                ActivityLog::record('caller_reveal_limit', $uid, 'user', $uid, ['tope' => $why, 'hora' => $hour, 'dia' => $day]);
-            }
-            return ['ok' => false, 'msg' => 'Llegaste al tope de números por ' . $why . '. Avisamos al administrador; si lo necesitas, pídele que lo amplíe.'];
+        $q = self::quota($uid, $now);
+        if ($q !== null) {
+            return ['ok' => false, 'msg' => $q];
         }
         $_SESSION['reveal'] = array_filter(is_array($_SESSION['reveal'] ?? null) ? $_SESSION['reveal'] : [], static fn($t) => (int) $t > $now) + [$prospectId => $now + self::REVEAL_TTL];
         ActivityLog::record('prospect_phone_reveal', $uid, 'prospect', $prospectId);
         return ['ok' => true, 'msg' => 'Número visible durante 10 minutos.'];
+    }
+
+    /**
+     * Topes de números por agente: «Mostrar número» y «Llamar con la app» (fase BD) cuentan juntos, porque los dos le entregan el número.
+     * @return ?string motivo si ya llegó al tope (y avisa al administrador una vez por hora)
+     */
+    private static function quota(int $uid, int $now): ?string
+    {
+        $c = self::config();
+        $acts = "action IN ('prospect_phone_reveal', 'prospect_dial')";
+        $hour = (int) Db::value("SELECT COUNT(*) FROM activity_log WHERE $acts AND user_id = ? AND created_at >= ?", [$uid, Clock::at($now - 3600)]);
+        $day = (int) Db::value("SELECT COUNT(*) FROM activity_log WHERE $acts AND user_id = ? AND created_at >= ?", [$uid, Prospects::etToUtc(Prospects::etDay($now)) ?? Clock::at($now - 86400)]);
+        if ($hour < $c['reveal_hour'] && $day < $c['reveal_day']) {
+            return null;
+        }
+        $why = $day >= $c['reveal_day'] ? 'día' : 'hora';
+        if ((int) Db::value("SELECT COUNT(*) FROM activity_log WHERE action = 'caller_reveal_limit' AND user_id = ? AND created_at >= ?", [$uid, Clock::at($now - 3600)]) === 0) {
+            ActivityLog::record('caller_reveal_limit', $uid, 'user', $uid, ['tope' => $why, 'hora' => $hour, 'dia' => $day]);
+        }
+        return 'Llegaste al tope de números por ' . $why . '. Avisamos al administrador; si lo necesitas, pídele que lo amplíe.';
+    }
+
+    /**
+     * Fase BD, «Llamar con la app»: entrega el enlace de la app de llamadas (Services\Dialer) para un prospecto. Mismas reglas que «Mostrar número» para un
+     * agente (asignado, se puede llamar, horario del estado, topes); administrador y supervisor, solo «se puede llamar» y horario. Queda en Actividad.
+     * @return array{ok:bool,msg:string,url?:string}
+     */
+    public static function dial(array $user, int $prospectId, int $now): array
+    {
+        $uid = (int) $user['id'];
+        if (!Dialer::enabled()) {
+            return ['ok' => false, 'msg' => 'No hay una app de llamadas conectada (Configuración > Prospectos).'];
+        }
+        $p = Db::one('SELECT id, phone, state, do_not_call, status, assigned_to FROM prospects_fmcsa WHERE id = ? AND deleted_at IS NULL', [$prospectId]);
+        $caller = ($user['role'] ?? '') === 'caller';
+        if ($p === null || ($caller && (int) $p['assigned_to'] !== $uid)) {
+            ActivityLog::record('prospect_reveal_denied', $uid, 'prospect', $prospectId, ['motivo' => 'no asignado', 'via' => 'app']);
+            return ['ok' => false, 'msg' => 'Ese prospecto no está en tu lista.'];
+        }
+        if ((int) $p['do_not_call'] === 1 || in_array($p['status'], self::CLOSED, true) || $p['phone'] === null || $p['phone'] === '') {
+            return ['ok' => false, 'msg' => 'Este prospecto no se puede llamar.'];
+        }
+        $tz = UsTimeZones::check($p['state'], $now);
+        if (!$tz['allowed']) {
+            return ['ok' => false, 'msg' => $tz['reason'] !== '' ? $tz['reason'] : 'Fuera del horario de llamada.'];
+        }
+        if ($caller && self::config()['mask'] && !isset(self::revealed($now)[$prospectId])) {
+            $q = self::quota($uid, $now);
+            if ($q !== null) {
+                return ['ok' => false, 'msg' => $q];
+            }
+        }
+        ActivityLog::record('prospect_dial', $uid, 'prospect', $prospectId, ['app' => Dialer::name()]);
+        return ['ok' => true, 'msg' => 'Abriendo ' . Dialer::name() . '…', 'url' => Dialer::link((string) $p['phone'])];
     }
 
     /** Avisos de la campana para administradores: agentes que llegaron al tope de números revelados en las últimas 24 h. @return list<array{id:int,name:string,at:string}> */

@@ -82,7 +82,7 @@ final class InviteController extends Responder
                 return false;
             }
             $n = Db::run(
-                "UPDATE users SET password_hash = ?, password_algo = ?, totp_secret = ?, totp_confirmed_at = ?, totp_last_step = NULL WHERE id = ? AND role IN ('viewer', 'caller') AND is_active = 1 AND totp_confirmed_at IS NULL",
+                "UPDATE users SET password_hash = ?, password_algo = ?, totp_secret = ?, totp_confirmed_at = ?, totp_last_step = NULL WHERE id = ? AND role IN ('viewer', 'caller', 'supervisor') AND is_active = 1 AND totp_confirmed_at IS NULL",
                 [$p['hash'], $p['algo'], Crypto::encrypt((string) $p['secret']), Clock::now(), (int) $p['uid']]
             )->rowCount();
             if ($n !== 1) {

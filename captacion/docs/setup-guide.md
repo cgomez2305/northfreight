@@ -136,6 +136,27 @@ Sin esto el botón «Llamar» de Prospectos sigue abriendo el teléfono del agen
 
 **Lo que NO se activa a propósito:** marcador automático o predictivo, detección de contestador con mensaje grabado, voces de IA y grabación de llamadas (ver `docs/prospeccion-en-frio.md`).
 
+## 8. Apps de llamadas: RingCentral, Aircall, Dialpad, JustCall, OpenPhone u otra (fase BD)
+
+No hace falta ninguna variable en el `.env`: todo se hace en el panel.
+
+1. En el panel, **Configuración > Prospectos > Apps de llamadas**:
+   - elige la app y «tel: (app predeterminada)»;
+   - guarda (pide confirmar tu identidad);
+   - copia la **URL del webhook**: es secreta.
+2. En cada computadora del equipo, deja la app de escritorio o la extensión de Chrome de la app como **la app predeterminada para llamadas** (enlaces `tel:`). Si la app usa su propio esquema o una URL web, usa «Plantilla propia» con `{phone}` (número con +1) o `{digits}` (solo dígitos).
+3. En la app, crea un webhook de **llamadas terminadas** (o de todos los eventos de llamada) con la URL copiada:
+   - Aircall: Integrations > Webhook.
+   - Dialpad: API de webhooks y suscripción a eventos de llamada.
+   - JustCall: Settings > Webhooks.
+   - OpenPhone: Settings > Webhooks.
+   - RingCentral: suscripción a eventos de telephony sessions. El CRM devuelve la cabecera `Validation-Token` que pide al crearla.
+   - Estas rutas de menú son orientativas: confírmalas en la documentación de cada app.
+4. Haz una llamada de prueba a un prospecto.
+   - La tarjeta muestra «Último evento recibido» y la llamada aparece en el prospecto («Llamadas por {app}»).
+   - Si no aparece, revisa que el teléfono del prospecto coincida y mira `storage/error.log`.
+5. Si la URL se filtra, marca «Generar una URL nueva» y guarda: la anterior deja de funcionar.
+
 ## Cómo probar sin esperar a los servicios (solo en tu equipo)
 
 `php captacion/tests/run.php --only=25_`, `--only=26_`, `--only=27_`, `--only=28_` corre las pruebas de cada canal con servidores simulados (Graph API, SMTP, Telegram). Sirven para ver los formatos exactos de las peticiones, que además están en `captacion/README.md` §20.

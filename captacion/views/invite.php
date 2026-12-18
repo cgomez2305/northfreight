@@ -3,7 +3,7 @@
       <form class="auth__card" method="post" action="/invite/<?= $e($token) ?>" autocomplete="off" novalidate>
         <p class="label auth__step">Activar cuenta · paso 1 de 2</p>
         <h1 class="auth__t">Elige tu contraseña</h1>
-        <p class="auth__s">Hola, <b><?= $e($invName) ?></b>. Esta cuenta (<?= $e($invEmail) ?>) <?= ($invRole ?? 'viewer') === 'caller' ? 'es de agente de llamadas: solo verás los prospectos que te asignen para llamar.' : 'solo ve los resultados y los informes de captación.' ?> Este enlace sirve una sola vez.</p>
+        <p class="auth__s">Hola, <b><?= $e($invName) ?></b>. Esta cuenta (<?= $e($invEmail) ?>) <?= ['caller' => 'es de agente de llamadas: solo verás los prospectos que te asignen para llamar.', 'supervisor' => 'es de supervisor: verás los prospectos, los agentes y los guiones de llamada.'][$invRole ?? ''] ?? 'solo ve los resultados y los informes de captación.' ?> Este enlace sirve una sola vez.</p>
         <?php if (!empty($error)): ?><p class="flash flash--bad" role="alert"><?= Ui::icon('alert') ?><?= $e($error) ?></p><?php endif; ?>
         <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
         <input type="hidden" name="action" value="create">

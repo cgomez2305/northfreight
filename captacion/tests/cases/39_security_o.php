@@ -43,6 +43,8 @@ return static function (array $ctx): void {
         '/ajax/config/recalc', '/config/webhooks/save', '/config/webhooks/test',
         // Fase AQ · correos en lote a prospectos (y el píxel público de apertura)
         '/prospectos/correos', '/prospectos/correos/nueva', '/prospectos/correos/ajustes', '/prospectos/correos/1', '/prospectos/correos/1/lanzar', '/o/' . $tok20, '/r/' . $tok20,
+        // Fase BD · listas de llamada, «Llamar con la app» y guiones
+        '/prospectos/listas', '/prospectos/listas/1', '/prospectos/1/dial', '/guiones', '/guiones/nuevo', '/guiones/general', '/guiones/1', '/guiones/1/publicar',
     ];
     $uncovered = [];
     foreach ($m1[1] as $p) {
@@ -161,6 +163,41 @@ return static function (array $ctx): void {
     }
     T::ok(!$badC, 'agente, ' . count($samples) . ' rutas por GET: solo /prospectos (lo suyo) entrega contenido; «/» lleva a /prospectos' . ($badC ? ': ' . implode('; ', $badC) : ''));
     T::ok(!$badCP, 'agente, POST con CSRF válido (formulario y JSON): nada fuera de sus prospectos escribe' . ($badCP ? ': ' . implode('; ', $badCP) : ''));
+
+    // ------------------------------------------------------------------ Matriz: supervisor de agentes (fase BD; cuenta supervisor real, con 2FA)
+    $sUser = Panel::user('supervisor');
+    $sup = $panel->another();
+    T::ok($sup->login($sUser['email']), 'login del supervisor');
+    $supOk = ['/prospectos', '/prospectos/1', '/prospectos/1/result', '/prospectos/1/convert', '/prospectos/1/dial', '/prospectos/listas', '/prospectos/listas/1', '/guiones', '/guiones/nuevo', '/guiones/general', '/guiones/1', '/guiones/1/publicar',
+        '/ajax/vonage/start', '/ajax/vonage/call', '/login', '/logout', '/c/' . $token40, '/invite/' . $hex64, '/u/' . $tok20, '/o/' . $tok20, '/r/' . $tok20];
+    $badS = [];
+    $badSP = [];
+    foreach ($samples as $path) {
+        $r = $sup->get($path);
+        $loc = Infra::header($r, 'location');
+        $denied = in_array($r['status'], [403, 404, 405, 401], true) || ($r['status'] === 303 && in_array($loc, ['/login', '/prospectos'], true));
+        if (in_array($path, $supOk, true)) {
+            $denied = $r['status'] < 500;
+        }
+        if ($path === '/') {
+            $denied = $r['status'] === 303 && $loc === '/prospectos';
+        }
+        if (!$denied) {
+            $badS[] = "GET $path -> {$r['status']}";
+        }
+        if (!in_array($path, $supOk, true)) {
+            $rp = $sup->post($path, ['_csrf' => $sup->csrf, 'id' => '1']);
+            if (!in_array($rp['status'], [403, 404, 405, 401], true) && !($rp['status'] === 303 && in_array(Infra::header($rp, 'location'), ['/prospectos', '/login'], true))) {
+                $badSP[] = "POST $path -> {$rp['status']}";
+            }
+            $rj = $sup->ajax($path, ['x' => 1]);
+            if (!in_array($rj['status'], [403, 404, 405, 401, 303], true)) {
+                $badSP[] = "POST(json) $path -> {$rj['status']}";
+            }
+        }
+    }
+    T::ok(!$badS, 'supervisor, ' . count($samples) . ' rutas por GET: solo Prospectos y Guiones entregan contenido; «/» lleva a /prospectos' . ($badS ? ': ' . implode('; ', $badS) : ''));
+    T::ok(!$badSP, 'supervisor, POST con CSRF válido (formulario y JSON): nada fuera de Prospectos y Guiones escribe' . ($badSP ? ': ' . implode('; ', $badSP) : ''));
 
     // ------------------------------------------------------------------ Administrador: las rutas de muestra existen y responden sin error de servidor
     $bad5 = [];

@@ -16,7 +16,7 @@ $chip = ['draft' => 'plain', 'sending' => 'ok', 'paused' => 'warm', 'done' => 'p
   </div>
 </div>
 
-<?php $stabs = [['/prospectos', 'Llamadas', false], ['/prospectos/correos', 'Correos en lote', true]]; $stabsLabel = 'Secciones de prospectos'; require __DIR__ . '/../_stabs.php'; ?>
+<?php $stabs = [['/prospectos', 'Llamadas', false], ['/prospectos/correos', 'Correos en lote', true], ['/guiones', 'Guiones', false]]; $stabsLabel = 'Secciones de prospectos'; require __DIR__ . '/../_stabs.php'; ?>
 
 <?php foreach ($blockers as $b): ?><p class="flash flash--warn" role="status"><?= Ui::icon('alert') ?><span><?= $e($b) ?></span></p><?php endforeach; ?>
 

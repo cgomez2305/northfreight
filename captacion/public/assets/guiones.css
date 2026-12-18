@@ -1,0 +1,40 @@
+/* Fase BD: guiones de llamada (lista y editor) */
+.gl-how{padding:16px 20px;margin:16px 0}
+.gl-steps{margin:8px 0;padding-left:20px;display:grid;gap:4px;font-size:var(--fs-md);color:var(--ink-2)}
+.gl-steps b{color:var(--ink);font-weight:600}
+.gl-rows{list-style:none;margin:0;padding:0}
+.gl-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px 16px;padding:14px 20px;border-top:1px solid var(--line)}
+.gl-row:first-child{border-top:0}
+.gl-row__w{display:grid;gap:2px;min-width:0}
+.gl-row__t{font-weight:600}
+.gl-row__s{display:flex;flex-wrap:wrap;gap:6px 12px}
+.gl-empty{padding:4px 20px 16px}
+.gl-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start;margin-top:16px}
+.gl-form__b{display:grid;gap:16px}
+.gl-aud{display:grid;gap:8px;border:0;margin:0;padding:0}
+.gl-aud__x{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:var(--r-in)}
+.gl-hint code,.gl-texts textarea{font-family:var(--f-mono)}
+.gl-texts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.gl-texts textarea{font-size:var(--fs-sm);line-height:1.5;min-height:320px}
+.gl-lang{max-width:240px}
+.gl-err{display:block;margin-top:4px;font-size:var(--fs-sm);color:var(--bad)}
+.gl-side{display:grid;gap:16px;min-width:0}
+.gl-box{display:grid;gap:10px;padding:16px}
+.gl-warn{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:var(--fs-sm);color:var(--ink-2)}
+.gl-warn li{display:flex;gap:8px;align-items:flex-start}
+.gl-warn .ic,.gl-ok .ic{flex:none;width:16px;height:16px;margin-top:2px}
+.gl-warn .ic{color:var(--warm-dot)}
+.gl-ok{display:flex;gap:8px;font-size:var(--fs-sm);color:var(--ink-2)}
+.gl-ok .ic{color:var(--ok-dot)}
+.gl-prev{border:1px solid var(--line);border-radius:var(--r-in)}
+.gl-prev>summary{min-height:40px;padding:8px 12px;font-size:var(--fs-sm);font-weight:600;cursor:pointer}
+.gl-prev__b{padding:0 14px 14px;font-size:var(--fs-md);line-height:1.55;color:var(--ink-2);max-height:420px;overflow:auto}
+.gl-prev__b h4{margin:12px 0 4px;font-size:var(--fs-sm);font-weight:600;color:var(--ink)}
+.gl-prev__b ul{display:flex;flex-direction:column;gap:4px;padding-left:18px;list-style:disc}
+.gl-prev__b p+p{margin-top:6px}
+.gl-vers{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:var(--fs-sm);color:var(--ink-2)}
+.gl-vers li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px}
+.gl-acts{display:flex;flex-wrap:wrap;gap:8px}
+@media (max-width:1100px){.gl-grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.gl-texts{grid-template-columns:minmax(0,1fr)}.gl-row{grid-template-columns:minmax(0,1fr)}}
+.gl-aud:not(:has(input[value=callers]:checked)) .gl-aud__c,.gl-aud:not(:has(input[value=list]:checked)) .gl-aud__l{display:none}

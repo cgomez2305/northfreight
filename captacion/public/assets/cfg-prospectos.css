@@ -31,3 +31,11 @@
 .pa-col textarea{min-height:220px}
 .pa-foot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 .pa-vars{margin-top:12px}
+/* Fase BD: apps de llamadas */
+.pd-b{display:grid;gap:12px}
+.pd-b .pf-hint{margin-bottom:0}
+.pd-url{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:var(--r-in);background:var(--sunk)}
+.pd-url input{font-family:var(--f-mono);font-size:var(--fs-sm)}
+.pd-err{display:block;margin-top:4px;font-size:var(--fs-sm);color:var(--bad)}
+.pd-rec>summary{min-height:40px;display:flex;align-items:center;cursor:pointer;font-size:var(--fs-sm);font-weight:600}
+.pd-list{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:var(--fs-sm);color:var(--ink-2)}

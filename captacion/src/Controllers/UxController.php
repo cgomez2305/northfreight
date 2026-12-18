@@ -48,9 +48,9 @@ final class UxController extends Responder
     /** POST /ajax/prefs {key, value}. El lector solo puede cambiar el tema. */
     public static function prefs(): never
     {
-        [$user, $b] = self::jsonPost(2048, true, true);   // el lector y el agente solo cambian el tema
+        [$user, $b] = self::jsonPost(2048, true, true, true);   // el lector y el agente solo cambian el tema
         $key = is_string($b['key'] ?? null) ? $b['key'] : '';
-        if (in_array($user['role'] ?? '', ['viewer', 'caller'], true) && $key !== 'theme') {
+        if (in_array($user['role'] ?? '', ['viewer', 'caller', 'supervisor'], true) && $key !== 'theme') {
             self::json(['ok' => false, 'error' => 'forbidden'], 403);
         }
         self::limit('ux_prefs', $user, 90);

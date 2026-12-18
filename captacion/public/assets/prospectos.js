@@ -15,6 +15,7 @@
     });
   });
   document.querySelectorAll('.pc form, .pcall form').forEach(function (f) {
+    if (f.hasAttribute('data-dial')) return;
     f.addEventListener('submit', function () {
       var li = f.closest('.pc'), nx = li && li.nextElementSibling;
       try { if (f.hasAttribute('data-pr-form') && nx && nx.id) sessionStorage.setItem(KEY, nx.id); } catch (e) {}
@@ -147,5 +148,22 @@
       b.addEventListener('click', function () { inp.value = inp.value === b.getAttribute('data-v') ? '' : b.getAttribute('data-v'); mark(); });
     });
     inp.addEventListener('change', mark); mark();
+  });
+  // Fase BD: «Llamar con la app». Pide el enlace al servidor (comprueba asignación, horario y topes) y lo abre; https en pestaña nueva. Sin JS, página intermedia.
+  document.querySelectorAll('form[data-dial]').forEach(function (f) {
+    f.addEventListener('submit', function (ev) {
+      if (!window.fetch || !window.FormData) return;
+      ev.preventDefault();
+      var b = f.querySelector('button'), msg = f.parentNode.querySelector('[data-dial-msg]');
+      if (b) b.disabled = true;
+      fetch(f.action, { method: 'POST', body: new FormData(f), credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch', 'Accept': 'application/json' } })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (msg) msg.textContent = j.msg || '';
+          if (j.ok && j.url) { if (/^https:/i.test(j.url)) window.open(j.url, '_blank', 'noopener'); else window.location.href = j.url; }
+        })
+        .catch(function () { if (msg) msg.textContent = 'No se pudo abrir la app. Recarga la página e inténtalo de nuevo.'; })
+        .then(function () { if (b) setTimeout(function () { b.disabled = false; }, 1500); });
+    });
   });
 })();

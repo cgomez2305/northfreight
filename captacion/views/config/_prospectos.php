@@ -97,7 +97,7 @@ $c = is_array($pRun) ? ($pRun['counters'] ?? []) : [];
     <section class="card cfg-card" aria-labelledby="pg-t">
       <header class="card__h"><h2 class="label" id="pg-t">Guion de la llamada</h2></header>
       <div class="card__b">
-        <p class="muted pf-hint">Se abre dentro de cada prospecto y en el Modo llamada. «# Título» abre una sección y «- » hace una lista. Variables: <?php foreach (\Captacion\Services\ProspectScript::VARS as $k => $l): ?><code title="<?= $e($l) ?>"><?= $e($k) ?></code> <?php endforeach; ?>. Afirma solo lo que NorthStar hace hoy; los precios, como estimación.</p>
+        <p class="muted pf-hint">Se abre dentro de cada prospecto y en el Modo llamada. «# Título» abre una sección y «- » hace una lista. Variables: <?php foreach (\Captacion\Services\ProspectScript::VARS as $k => $l): ?><code title="<?= $e($l) ?>"><?= $e($k) ?></code> <?php endforeach; ?>. Afirma solo lo que NorthStar hace hoy; los precios, como estimación. Es el guion general: para guiones por agente o por lista, con borrador, vista previa y versiones, usa <a href="/guiones">Prospectos &gt; Guiones</a>.</p>
         <div class="pg-grid">
           <label class="field"><span>English</span><textarea name="script_en" rows="14" maxlength="6000"><?= $e($pScript['en']) ?></textarea></label>
           <label class="field"><span>Español</span><textarea name="script_es" rows="14" maxlength="6000"><?= $e($pScript['es']) ?></textarea></label>
@@ -105,6 +105,42 @@ $c = is_array($pRun) ? ($pRun['counters'] ?? []) : [];
         <label class="field pg-lang"><span>Se abre primero en</span><select name="lang"><?php foreach (\Captacion\Services\ProspectScript::LANGS as $k => $l): ?><option value="<?= $e($k) ?>"<?= $pScript['lang'] === $k ? ' selected' : '' ?>><?= $e($l) ?></option><?php endforeach; ?></select></label>
       </div>
       <footer class="card__f"><button class="btn btn--ghost" type="submit" name="restore" value="1" data-confirm-title="¿Restaurar el guion de fábrica?" data-confirm-label="Restaurar" data-confirm="Se pierden los cambios hechos a los dos guiones.">Restaurar el de fábrica</button><button class="btn btn--primary" type="submit"><span class="btn__t">Guardar guion</span></button></footer>
+    </section>
+  </fieldset>
+</form>
+
+<?php /* Fase BD: apps de llamadas (clic para llamar + registro por webhook) */
+$dv = is_array($dialerForm ?? null) ? array_intersect_key($dialerForm, array_flip(['provider', 'link', 'template'])) + $dialer : $dialer;
+$de = $dialerErrors ?? [];
+$dOn = $dialer['provider'] !== 'none';
+?>
+<form method="post" action="/config/prospects/dialer" class="cfg-form" novalidate>
+  <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+  <fieldset class="cfg-fs"<?= $locked ? ' disabled' : '' ?>>
+    <section class="card cfg-card" aria-labelledby="pd-t">
+      <header class="card__h"><h2 class="label" id="pd-t">Apps de llamadas</h2><span class="chip chip--<?= $dOn ? 'ok' : 'plain' ?>"><?php if ($dOn): ?><i class="dot"></i><?php endif; ?><?= $dOn ? $e(\Captacion\Services\Dialer::PROVIDERS[$dialer['provider']]) : 'Sin conectar' ?></span></header>
+      <div class="card__b pd-b">
+        <p class="muted pf-hint">Conecta la app con la que llama el equipo (RingCentral, Aircall, Dialpad, JustCall, OpenPhone u otra). En cada prospecto aparece «Llamar con la app», que abre el marcador con el número; a un agente con el número enmascarado se le entrega solo al pulsar, con los mismos controles que «Mostrar número». Si además pegas la URL de abajo en los webhooks de la app, cada llamada queda registrada en el prospecto (dirección, duración y agente; no se guardan grabaciones). Es independiente de Vonage.</p>
+        <div class="pf-grid">
+          <label class="field"><span>App</span><select name="provider"><?php foreach (\Captacion\Services\Dialer::PROVIDERS as $k => $l): ?><option value="<?= $e($k) ?>"<?= $dv['provider'] === $k ? ' selected' : '' ?>><?= $e($l) ?></option><?php endforeach; ?></select></label>
+          <label class="field"><span>Cómo abre la llamada</span><select name="link"><?php foreach (\Captacion\Services\Dialer::LINKS as $k => $l): ?><option value="<?= $e($k) ?>"<?= $dv['link'] === $k ? ' selected' : '' ?>><?= $e($l) ?></option><?php endforeach; ?></select></label>
+          <label class="field"><span>Plantilla (solo con «Plantilla propia»)</span><input type="text" name="template" maxlength="300" autocomplete="off" spellcheck="false" value="<?= $e($dv['template']) ?>" placeholder="https://app.ejemplo.com/call?to={phone}"<?= isset($de['template']) ? ' aria-invalid="true" aria-describedby="pd-terr"' : '' ?>><?php if (isset($de['template'])): ?><span class="pd-err" id="pd-terr" role="alert"><?= $e($de['template']) ?></span><?php endif; ?></label>
+        </div>
+        <p class="muted">Con «tel:» se abre la app que el equipo tenga como predeterminada para llamar (las cinco lo permiten desde su app de escritorio o su extensión de Chrome). {phone} es el número con +1 y {digits}, solo los dígitos.</p>
+        <?php if ($dOn && $dialerUrl !== ''): ?>
+        <div class="pd-url">
+          <label class="field"><span>URL del webhook (pégala en la app: llamadas terminadas o todos los eventos de llamada)</span><input type="text" readonly value="<?= $e($dialerUrl) ?>" spellcheck="false"></label>
+          <p class="muted">Es secreta: quien la tenga puede registrar llamadas. <?php if (!empty($dialerStatus['ok_at'])): ?>Último evento recibido <?= $e(\Captacion\Services\Fmt::ago((string) $dialerStatus['ok_at'])) ?><?= !empty($dialerStatus['msg']) ? ' (' . $e($dialerStatus['msg']) . ')' : '' ?>.<?php else: ?>Todavía no llega ningún evento.<?php endif; ?></p>
+          <label class="check"><input type="checkbox" name="regen" value="1"> Generar una URL nueva al guardar (la actual deja de funcionar)</label>
+        </div>
+        <?php endif; ?>
+        <?php if ($dialerRecent): ?>
+        <details class="pd-rec"><summary>Últimas llamadas registradas por la app</summary>
+          <ul class="pd-list"><?php foreach ($dialerRecent as $dr): ?><li><?= $e(\Captacion\Services\Dialer::PROVIDERS[$dr['provider']] ?? $dr['provider']) ?> · <?= $dr['direction'] === 'inbound' ? 'entrante' : 'saliente' ?> · termina en <?= $e($dr['phone_last4']) ?> · <?= $dr['duration'] !== null ? $e(\Captacion\Services\Fmt::dur((int) $dr['duration'])) : 'sin duración' ?><?= $dr['agent'] ? ' · ' . $e($dr['agent']) : '' ?> · <?= $e(\Captacion\Services\Fmt::ago((string) $dr['created_at'])) ?></li><?php endforeach; ?></ul>
+        </details>
+        <?php endif; ?>
+      </div>
+      <footer class="card__f"><button class="btn btn--primary" type="submit"><span class="btn__t">Guardar app de llamadas</span></button></footer>
     </section>
   </fieldset>
 </form>

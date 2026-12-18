@@ -10,16 +10,18 @@ use Captacion\Services\Prospects;
 $dayFmt = static fn(?string $utc): string => $utc === null ? '—' : Fmt::et($utc)->format('j') . ' ' . Fmt::monthLabel((int) Fmt::et($utc)->format('n')) . ', ' . Fmt::et($utc)->format('g:i') . ' ' . (Fmt::et($utc)->format('A') === 'AM' ? 'a. m.' : 'p. m.');
 $todayEt = Prospects::etDay($now);
 $resultIcon = Prospects::RESULT_ICONS;
-$skipHref = static fn(array $ids): string => '/prospectos/llamar' . ($ids ? '?skip=' . implode(',', $ids) : '');
+$lst = $activeList ?? null;   // fase BD: lista de llamada activa
+$lq = $lst !== null ? ['l' => (int) $lst['id']] : [];
+$skipHref = static fn(array $ids): string => '/prospectos/llamar' . Ui::qs($lq + ($ids ? ['skip' => implode(',', $ids)] : []));
 ?>
 <div class="page-head">
   <div>
-    <h1 class="h1">Modo llamada</h1>
+    <h1 class="h1">Modo llamada<?= $lst !== null ? ' · ' . $e($lst['name']) : '' ?></h1>
     <p class="sub"><?= $row !== null ? $e(Fmt::num($left)) . ($left === 1 ? ' prospecto' : ' prospectos') . ' para llamar ahora, del más prioritario al menos' : 'Nadie más para llamar en este momento' ?><?= $skip ? ' · ' . $e(count($skip)) . ' saltados' : '' ?></p>
   </div>
   <div class="page-head__a">
-    <?php if ($skip): ?><a class="btn btn--ghost" href="/prospectos/llamar">Volver a los saltados</a><?php endif; ?>
-    <a class="btn btn--secondary" href="/prospectos"><?= Ui::icon('list') ?><span class="btn__t">Ver la lista</span></a>
+    <?php if ($skip): ?><a class="btn btn--ghost" href="<?= $e($skipHref([])) ?>">Volver a los saltados</a><?php endif; ?>
+    <a class="btn btn--secondary" href="<?= $e('/prospectos' . Ui::qs($lq)) ?>"><?= Ui::icon('list') ?><span class="btn__t">Ver la lista</span></a>
   </div>
 </div>
 <?php require __DIR__ . '/_prospect_stats.php'; ?>
@@ -29,7 +31,7 @@ $skipHref = static fn(array $ids): string => '/prospectos/llamar' . ($ids ? '?sk
   <svg class="empty__star empty__star--lg" aria-hidden="true"><use href="#i-star"/></svg>
   <h2 class="h2"><?= $skip ? 'Solo quedan los que saltaste' : 'No hay a quién llamar ahora' ?></h2>
   <p><?= $skip ? 'Vuelve a ellos cuando quieras.' : ((int) $counts['today'] > 0 ? 'Quedan ' . $e(Fmt::num($counts['today'])) . ' en la lista de hoy, pero fuera de su horario (8 a. m. a 9 p. m. hora local) o sin teléfono. Vuelve más tarde.' : 'Ya atendiste la lista de hoy. Mañana a las 6:00 a. m. (Nueva York) llegan prospectos nuevos.') ?></p>
-  <?php if ($skip): ?><a class="btn btn--secondary" href="/prospectos/llamar">Volver a los saltados</a><?php endif; ?>
+  <?php if ($skip): ?><a class="btn btn--secondary" href="<?= $e($skipHref([])) ?>">Volver a los saltados</a><?php endif; ?>
 </section>
 <?php else:
     $r = $row;

@@ -87,7 +87,7 @@ final class VonageController extends Responder
     /** POST /ajax/vonage/start {prospect_id} (administradores y agentes de llamadas, CSRF). Un agente solo llama a sus prospectos asignados (fase BC). */
     public static function start(): never
     {
-        [$user, $body] = self::jsonPost(1024, false, true);
+        [$user, $body] = self::jsonPost(1024, false, true, true);
         $pid = (int) ($body['prospect_id'] ?? 0);
         if (!\Captacion\Services\Prospects::canAct($user, $pid)) {
             \Captacion\Services\ActivityLog::record('prospect_access_denied', (int) $user['id'], 'prospect', $pid, ['accion' => 'vonage']);
@@ -100,7 +100,7 @@ final class VonageController extends Responder
     /** POST /ajax/vonage/call {id}: estado de una llamada del propio agente. */
     public static function call(): never
     {
-        [$user, $body] = self::jsonPost(512, false, true);   // estado de SUS llamadas (Vonage::status filtra por usuario)
+        [$user, $body] = self::jsonPost(512, false, true, true);   // estado de SUS llamadas (Vonage::status filtra por usuario)
         $s = Vonage::status((int) ($body['id'] ?? 0), (int) $user['id']);
         self::json($s !== null ? ['ok' => true] + $s : ['ok' => false], $s !== null ? 200 : 404);
     }

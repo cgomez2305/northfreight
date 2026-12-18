@@ -5,7 +5,7 @@ use Captacion\Middleware\SecurityHeaders;
 $nonce = SecurityHeaders::nonce();
 $assetV = static fn(string $f): string => (string) (@filemtime(CAPTACION_ROOT . '/public/assets/' . $f) ?: 1);
 $shell = !empty($shell);
-$home = !empty($isCaller) ? '/prospectos' : (!empty($isViewer) ? '/resultados' : '/');   // fase BC: inicio por rol
+$home = !empty($isCaller) || !empty($isSupervisor) ? '/prospectos' : (!empty($isViewer) ? '/resultados' : '/');   // fase BC: inicio por rol
 $brand = '<a class="brand" href="' . $home . '" aria-label="NorthStar Captación, ir al inicio" data-tip="NorthStar Captación"><img class="brand__mark" src="/assets/isotype.svg" width="26" height="26" alt=""><span class="brand__txt"><b>NorthStar</b><small>Captación</small></span></a>';
 ?>
 <!doctype html>
@@ -58,6 +58,10 @@ $ni = static function (string $href, string $icon, string $label, string $key, a
 <?php if (!empty($isCaller)): ?>
       <?= $ni('/prospectos', 'phone', 'Mis llamadas', ($_SERVER['REQUEST_URI'] ?? '') === '/prospectos/llamar' || str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar?') ? 'x' : 'prospectos') ?>
       <?= $ni('/prospectos/llamar', 'zap', 'Modo llamada', str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar') ? 'prospectos' : 'x') ?>
+<?php elseif (!empty($isSupervisor)): ?>
+      <?= $ni('/prospectos', 'phone', 'Prospectos', str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar') ? 'x' : 'prospectos') ?>
+      <?= $ni('/prospectos/llamar', 'zap', 'Modo llamada', str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar') ? 'prospectos' : 'x') ?>
+      <?= $ni('/guiones', 'file', 'Guiones', 'guiones') ?>
 <?php elseif (!empty($isViewer)): ?>
       <?= $ni('/resultados', 'bar-chart', 'Resultados', 'resultados') ?>
       <?= $ni('/informes', 'file', 'Informes', 'informes') ?>
@@ -93,7 +97,7 @@ $ni = static function (string $href, string $icon, string $label, string $key, a
       <div class="dd" data-dd>
         <button class="user" type="button" aria-expanded="false" aria-controls="dd-user" aria-label="Cuenta de <?= $e($user['name']) ?><?= empty($isRestricted) && empty($sysOk) ? ' (hay avisos en el estado del sistema)' : '' ?>" data-tip="<?= $e($user['name']) ?>">
           <span class="user__av"><?= Ui::avatar((string) $user['name'], 'md', 0) ?><?php if (empty($isRestricted) && empty($sysOk)): ?><i class="user__st" title="Hay avisos en el estado del sistema"></i><?php endif; ?></span>
-          <span class="user__txt"><b><?= $e($user['name']) ?></b><small><?= $e(['admin' => 'Administrador', 'caller' => 'Agente de llamadas'][$user['role']] ?? 'Lector · NorthStar') ?></small></span>
+          <span class="user__txt"><b><?= $e($user['name']) ?></b><small><?= $e(['admin' => 'Administrador', 'caller' => 'Agente de llamadas', 'supervisor' => 'Supervisor de agentes'][$user['role']] ?? 'Lector · NorthStar') ?></small></span>
           <?= Ui::icon('chevrons') ?>
         </button>
         <div class="dd__panel dd__panel--up" id="dd-user" aria-label="Cuenta" hidden>
@@ -156,6 +160,10 @@ $ni = static function (string $href, string $icon, string $label, string $key, a
 <?php if (!empty($isCaller)): ?>
   <a class="tab<?= $active === 'prospectos' && !str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar') ? ' is-on' : '' ?>" href="/prospectos"><?= Ui::icon('phone') ?><span>Mis llamadas</span></a>
   <a class="tab<?= str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar') ? ' is-on' : '' ?>" href="/prospectos/llamar"><?= Ui::icon('zap') ?><span>Modo llamada</span></a>
+<?php elseif (!empty($isSupervisor)): ?>
+  <a class="tab<?= $active === 'prospectos' && !str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar') ? ' is-on' : '' ?>" href="/prospectos"><?= Ui::icon('phone') ?><span>Prospectos</span></a>
+  <a class="tab<?= str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar') ? ' is-on' : '' ?>" href="/prospectos/llamar"><?= Ui::icon('zap') ?><span>Modo llamada</span></a>
+  <a class="tab<?= $active === 'guiones' ? ' is-on' : '' ?>" href="/guiones"><?= Ui::icon('file') ?><span>Guiones</span></a>
 <?php elseif (!empty($isViewer)): ?>
   <a class="tab<?= $active === 'resultados' ? ' is-on' : '' ?>" href="/resultados"><?= Ui::icon('bar-chart') ?><span>Resultados</span></a>
   <a class="tab<?= $active === 'informes' ? ' is-on' : '' ?>" href="/informes"><?= Ui::icon('file') ?><span>Informes</span></a>

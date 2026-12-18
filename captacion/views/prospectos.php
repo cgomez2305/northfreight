@@ -8,8 +8,8 @@ use Captacion\Services\UsTimeZones;
 
 /** Variables: $f, $per, $list, $counts, $callable, $history, $mailed, $autoMails, $now, $summary, $cfg, $run, $cron, $totalAll, $back, $stats, $script, $agent, $csrf */
 $rows = $list['rows'];
-$nFilters = (int) ($f['q'] !== '') + (int) ($f['us'] !== '') + (int) ($f['fl'] !== '') + (int) ($f['ag'] > 0) + (int) ($f['ph'] !== '') + (int) (($f['ow'] ?? '') !== '');
-$qsBase = array_filter(['tab' => $f['tab'] !== 'today' ? $f['tab'] : null, 'q' => $f['q'] ?: null, 'us' => $f['us'] ?: null, 'fl' => $f['fl'] ?: null, 'ag' => $f['ag'] ?: null, 'ph' => $f['ph'] ?: null, 'now' => $f['now'] ?: null, 'ow' => ($f['ow'] ?? '') ?: null, 'per' => $per !== 25 ? $per : null], static fn($v) => $v !== null);
+$nFilters = (int) ($f['q'] !== '') + (int) ($f['us'] !== '') + (int) ($f['fl'] !== '') + (int) ($f['ag'] > 0) + (int) ($f['ph'] !== '') + (int) (($f['ow'] ?? '') !== '') + (int) (($f['mu'] ?? 0) > 0) + (int) (($f['xu'] ?? 0) > 0);
+$qsBase = array_filter(['l' => isset($activeList['id']) ? (int) $activeList['id'] : null, 'tab' => $f['tab'] !== 'today' ? $f['tab'] : null, 'q' => $f['q'] ?: null, 'us' => $f['us'] ?: null, 'fl' => $f['fl'] ?: null, 'ag' => $f['ag'] ?: null, 'ph' => $f['ph'] ?: null, 'now' => $f['now'] ?: null, 'ow' => ($f['ow'] ?? '') ?: null, 'mu' => ($f['mu'] ?? 0) ?: null, 'xu' => ($f['xu'] ?? 0) ?: null, 'per' => $per !== 25 ? $per : null], static fn($v) => $v !== null);
 $tabHref = static fn(string $tab): string => '/prospectos' . Ui::qs(array_merge(array_diff_key($qsBase, ['tab' => 1]), $tab !== 'today' ? ['tab' => $tab] : []));
 // «Quitar filtros» (fase AT, corrección): solo conserva la pestaña, «Por página» y «Solo llamables ahora». Antes usaba $tabHref, que conserva los filtros (es para cambiar de pestaña) y no quitaba nada.
 $clearHref = '/prospectos' . Ui::qs(array_filter(['tab' => $f['tab'] !== 'today' ? $f['tab'] : null, 'now' => $f['now'] ?: null, 'per' => $per !== 25 ? $per : null], static fn($v) => $v !== null));
@@ -32,6 +32,9 @@ $ageLabel = static function (?string $granted) use ($now): string {
 $dayFmt = static fn(?string $utc): string => $utc === null ? '—' : Fmt::et($utc)->format('j') . ' ' . Fmt::monthLabel((int) Fmt::et($utc)->format('n')) . ', ' . Fmt::et($utc)->format('g:i') . ' ' . (Fmt::et($utc)->format('A') === 'AM' ? 'a. m.' : 'p. m.');
 $resultIcon = Prospects::RESULT_ICONS;
 $isAgent = !empty($isCallerView);   // fase BC: agente de llamadas (solo sus prospectos asignados, sin correos, sin exportar ni importar)
+$isAdm = !empty($isAdminView);       // fase BD: añadir, importar, exportar, correos en lote y ajustes de búsqueda son solo del administrador
+$lst = $activeList ?? null;          // fase BD: lista de llamada activa (?l=ID)
+$callHref = '/prospectos/llamar' . ($lst !== null ? '?l=' . (int) $lst['id'] : '');
 $runAt = is_array($run) ? ($run['finished_at'] ?? $run['updated_at'] ?? null) : null;
 $cronAt = is_array($cron) ? ($cron['at'] ?? null) : null;
 ?>
@@ -43,7 +46,7 @@ $cronAt = is_array($cron) ? ($cron['at'] ?? null) : null;
     <?php else: ?>
     <p class="sub"><?= $totalAll === 0 ? 'Autoridades nuevas de transportistas para llamar en frío, una por una y a mano.' : $e(Fmt::num($counts['today'])) . ' para llamar hoy · ' . $e(Fmt::num($summary['new_today'])) . ' nuevos hoy · ' . $e(Fmt::num($summary['total'])) . ' en total' ?></p>
     <?php endif; ?>
-    <?php if ($totalAll > 0 && !$isAgent): ?>
+    <?php if ($totalAll > 0 && $isAdm): ?>
     <p class="pstat" role="status">
       <span class="dot<?= is_array($run) && !empty($run['error']) ? ' dot--bad' : (!$cfg['enabled'] ? ' dot--warn' : ' is-ok') ?>"></span>
       <?php if (!$cfg['enabled']): ?>Búsqueda diaria apagada.
@@ -70,8 +73,8 @@ $cronAt = is_array($cron) ? ($cron['at'] ?? null) : null;
         </ul>
       </div>
     </details>
-    <a class="btn btn--primary" href="/prospectos/llamar"><?= Ui::icon('phone') ?><span class="btn__t">Modo llamada</span></a>
-    <?php if (!$isAgent): ?>
+    <a class="btn btn--primary" href="<?= $e($callHref) ?>"><?= Ui::icon('phone') ?><span class="btn__t"><?= $lst !== null ? 'Llamar esta lista' : 'Modo llamada' ?></span></a>
+    <?php if ($isAdm): ?>
     <div class="dd" data-dd>
       <button class="btn btn--secondary" type="button" aria-expanded="false" aria-controls="dd-padd"><?= Ui::icon('plus') ?><span class="btn__t">Añadir</span></button>
       <div class="dd__panel" id="dd-padd" hidden>
@@ -86,12 +89,12 @@ $cronAt = is_array($cron) ? ($cron['at'] ?? null) : null;
   </div>
 </div>
 
-<?php if (!$isAgent): ?>
-<?php $stabs = [['/prospectos', 'Llamadas', true], ['/prospectos/correos', 'Correos en lote', false]]; $stabsLabel = 'Secciones de prospectos'; require __DIR__ . '/_stabs.php'; ?>
+<?php if ($isAdm): ?>
+<?php $stabs = [['/prospectos', 'Llamadas', true], ['/prospectos/correos', 'Correos en lote', false], ['/guiones', 'Guiones', false]]; $stabsLabel = 'Secciones de prospectos'; require __DIR__ . '/_stabs.php'; ?>
 <?php require __DIR__ . '/_prospect_add.php'; ?>
-<?php if (!empty($callerBoard)): require __DIR__ . '/_prospect_agents.php'; endif; ?>
 <?php endif; ?>
-<?php if ($totalAll > 0): require __DIR__ . '/_prospect_stats.php'; endif; ?>
+<?php if (!$isAgent && !empty($callerBoard)): require __DIR__ . '/_prospect_agents.php'; endif; ?>
+<?php if ($totalAll > 0): require __DIR__ . '/_prospect_stats.php'; require __DIR__ . '/_prospect_lists.php'; endif; ?>
 
 <?php if ($totalAll === 0 && $isAgent): ?>
 <section class="card empty empty--lg">
@@ -129,10 +132,13 @@ if ($f['ag'] > 0) { $chips[] = ['Autoridad: ' . (Prospects::AGES[$f['ag']] ?? $f
 if ($f['ph'] === 'mail') { $chips[] = ['Solo con correo', 'ph']; }
 if ($f['q'] !== '') { $chips[] = ['Búsqueda: «' . $f['q'] . '»', 'q']; }
 if (($f['ow'] ?? '') !== '' && !$isAgent) { $chips[] = ['Agente: ' . (($f['ow'] === 'none') ? 'sin asignar' : ($callers[(int) $f['ow']] ?? 'cuenta #' . $f['ow'])), 'ow']; }
-$nPanel = (int) ($f['us'] !== '') + (int) ($f['fl'] !== '') + (int) ($f['ag'] > 0) + (int) ($f['ph'] === 'mail') + (int) (($f['ow'] ?? '') !== '');
+if (($f['mu'] ?? 0) > 0) { $chips[] = ['Unidades: ' . $f['mu'] . ' o más', 'mu']; }
+if (($f['xu'] ?? 0) > 0) { $chips[] = ['Unidades: hasta ' . $f['xu'], 'xu']; }
+$nPanel = (int) ($f['us'] !== '') + (int) ($f['fl'] !== '') + (int) ($f['ag'] > 0) + (int) ($f['ph'] === 'mail') + (int) (($f['ow'] ?? '') !== '') + (int) (($f['mu'] ?? 0) > 0) + (int) (($f['xu'] ?? 0) > 0);
 $drop = static fn(string $k): string => '/prospectos' . Ui::qs(array_diff_key($qsBase, [$k => 1, 'page' => 1]));
 ?>
 <form class="pbar" id="filters" method="get" action="/prospectos" aria-label="Buscar y filtrar prospectos" data-fclean>
+  <?php if ($lst !== null): ?><input type="hidden" name="l" value="<?= $e($lst['id']) ?>"><?php endif; ?>
   <?php if ($f['tab'] !== 'today'): ?><input type="hidden" name="tab" value="<?= $e($f['tab']) ?>"><?php endif; ?>
   <?php if ($f['now'] === '1'): ?><input type="hidden" name="now" value="1"><?php endif; ?>
   <?php if ($per !== 25): ?><input type="hidden" name="per" value="<?= $e($per) ?>"><?php endif; ?>
@@ -149,6 +155,7 @@ $drop = static fn(string $k): string => '/prospectos' . Ui::qs(array_diff_key($q
       <?= Ui::multi('us', 'Estado (EE. UU.)', $usOpts, $usSel, 'Todos', $usCounts, true) ?>
       <?= Ui::multi('fl', 'Flota', Prospects::FLEETS, $flSel, 'Cualquiera') ?>
       <label class="field"><span>Autoridad</span><select name="ag"><option value="">Cualquier antigüedad</option><?php foreach (Prospects::AGES as $k => $l): ?><option value="<?= $e($k) ?>"<?= $f['ag'] === $k ? ' selected' : '' ?>><?= $e($l) ?></option><?php endforeach; ?></select></label>
+      <div class="pf-units"><label class="field"><span>Unidades mínimas</span><input type="number" name="mu" min="1" max="9999" inputmode="numeric" value="<?= ($f['mu'] ?? 0) > 0 ? $e($f['mu']) : '' ?>" placeholder="Ej. 6"></label><label class="field"><span>Unidades máximas</span><input type="number" name="xu" min="1" max="9999" inputmode="numeric" value="<?= ($f['xu'] ?? 0) > 0 ? $e($f['xu']) : '' ?>" placeholder="Sin límite"></label></div>
       <?php if (!$isAgent): ?><label class="check"><input type="checkbox" name="ph" value="mail"<?= $f['ph'] === 'mail' ? ' checked' : '' ?>><span>Solo con correo</span></label><?php endif; ?>
       <?php if (!empty($callers)): ?><label class="field"><span>Agente</span><select name="ow"><option value="">Todos</option><option value="none"<?= ($f['ow'] ?? '') === 'none' ? ' selected' : '' ?>>Sin asignar (bolsa general)</option><?php foreach ($callers as $cid => $cn): ?><option value="<?= $e($cid) ?>"<?= ($f['ow'] ?? '') === (string) $cid ? ' selected' : '' ?>><?= $e($cn) ?></option><?php endforeach; ?></select></label><?php endif; ?>
       <div class="filters__a"><button class="btn btn--secondary btn--sm" type="submit" data-apply><span class="btn__t">Aplicar</span></button><?php if ($nFilters > 0): ?><a class="btn btn--ghost btn--sm" href="<?= $e($clearHref) ?>">Quitar filtros</a><?php endif; ?></div>

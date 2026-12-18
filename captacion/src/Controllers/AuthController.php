@@ -96,6 +96,6 @@ final class AuthController extends Responder
     /** Inicio de cada rol: el lector va a /resultados, el agente a /prospectos (sus llamadas) y el administrador al dashboard. */
     private static function home(?array $u): string
     {
-        return match ($u['role'] ?? '') { 'viewer' => '/resultados', 'caller' => '/prospectos', default => '/' };
+        return match ($u['role'] ?? '') { 'viewer' => '/resultados', 'caller', 'supervisor' => '/prospectos', default => '/' };
     }
 }

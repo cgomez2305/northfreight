@@ -30,6 +30,8 @@ final class ActivityView
         'lead'   => ['Trabajo sobre leads', ['note_add', 'note_edit', 'task_add', 'task_done', 'task_reopen', 'task_edit', 'task_snooze', 'task_resched', 'call_log', 'consent_revoke']],
         // fase BC: todo lo que hace o intenta un agente de llamadas con los datos, y las asignaciones
         'agents' => ['Agentes de llamadas', ['prospect_phone_reveal', 'prospect_reveal_denied', 'caller_reveal_limit', 'caller_forbidden', 'caller_out_of_hours', 'prospect_access_denied', 'prospects_assign', 'prospects_unassign', 'prospects_release', 'callers_config']],
+        // fase BD: guiones, listas de llamada y llamadas que llegan de apps externas
+        'scripts' => ['Guiones y listas de llamada', ['prospect_script_draft', 'prospect_script_publish', 'prospect_script_unpublish', 'prospect_script_delete', 'prospect_script_restore', 'prospect_script_save', 'prospect_list_create', 'prospect_list_delete', 'prospect_dial', 'dialer_call']],
     ];
 
     public const LABELS = [
@@ -61,6 +63,8 @@ final class ActivityView
         'prospect_phone_reveal' => 'Número de prospecto visto', 'prospect_reveal_denied' => 'Número denegado (prospecto ajeno)', 'caller_reveal_limit' => 'Agente llegó al tope de números',
         'caller_forbidden' => 'Agente intentó una sección no permitida', 'caller_out_of_hours' => 'Agente fuera de su horario', 'prospect_access_denied' => 'Acceso denegado a un prospecto ajeno',
         'prospects_assign' => 'Prospectos asignados a un agente', 'prospects_unassign' => 'Prospectos devueltos a la bolsa', 'prospects_release' => 'Prospectos liberados de un agente', 'callers_config' => 'Protección de agentes cambiada',
+        'prospect_script_draft' => 'Borrador de guion guardado', 'prospect_script_publish' => 'Guion publicado', 'prospect_script_unpublish' => 'Guion retirado', 'prospect_script_delete' => 'Guion borrado', 'prospect_script_restore' => 'Versión de guion copiada al borrador',
+        'prospect_script_save' => 'Guion general guardado', 'prospect_list_create' => 'Lista de llamada creada', 'prospect_list_delete' => 'Lista de llamada borrada', 'prospect_dial' => 'Llamada abierta en la app de llamadas', 'dialer_call' => 'Llamada registrada por la app de llamadas',
         'user_deactivate' => 'Usuario desactivado',
         'view_create' => 'Vista creada', 'view_update' => 'Vista actualizada', 'view_rename' => 'Vista renombrada', 'view_delete' => 'Vista borrada', 'webhooks_out_test' => 'Prueba de webhooks', 'webhooks_out_secret_changed' => 'Secreto de webhooks cambiado',
     ];

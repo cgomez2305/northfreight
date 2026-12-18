@@ -44,7 +44,7 @@ final class WebhookController extends Responder
             echo '{"ok":false,"error":"server_error"}';
         });
         match ($source) {
-            'meta' => self::meta(), 'calcom' => self::calcom(), 'twilio' => self::sms(), 'n8n' => self::n8n(),
+            'meta' => self::meta(), 'calcom' => self::calcom(), 'twilio' => self::sms(), 'n8n' => self::n8n(), 'calls' => self::calls(),
         };
     }
 
@@ -86,6 +86,55 @@ final class WebhookController extends Responder
     private static function header(string $name): string
     {
         return (string) ($_SERVER['HTTP_' . strtoupper(str_replace('-', '_', $name))] ?? '');
+    }
+
+    // --- Apps de llamadas (fase BD) --------------------------------------------------------------------------------------------------
+
+    /**
+     * /api/webhooks/calls.php?t=TOKEN: eventos de llamada de RingCentral, Aircall, Dialpad, JustCall, OpenPhone o cualquier app (Services\Dialer).
+     * Orden: método -> configurado (503) -> límite de tasa -> TOKEN en tiempo constante -> validación de RingCentral -> tamaño -> registro.
+     */
+    private static function calls(): never
+    {
+        if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) !== 'POST') {
+            self::json(['ok' => false, 'error' => 'method_not_allowed'], 405, ['Allow: POST']);
+        }
+        if (!\Captacion\Services\Dialer::enabled()) {
+            self::json(['ok' => false, 'error' => 'not_configured', 'message' => 'App de llamadas sin configurar (Configuración > Prospectos > Apps de llamadas)'], 503);
+        }
+        $ip = self::ip();
+        if (\Captacion\Services\RateLimiter::tooMany('wh_calls', $ip, max(10, Env::int('WEBHOOK_RATE_LIMIT', 1200)), 3600) || \Captacion\Services\RateLimiter::tooMany('wh_sig_calls', $ip, 15, 900)) {
+            self::json(['ok' => false, 'error' => 'rate_limited'], 429, ['Retry-After: 900']);
+        }
+        \Captacion\Services\RateLimiter::hit('wh_calls', $ip, 3600);
+        if (!\Captacion\Services\Dialer::tokenOk(is_string($_GET['t'] ?? null) ? $_GET['t'] : '')) {
+            \Captacion\Services\RateLimiter::hit('wh_sig_calls', $ip, 900);
+            Integrations::webhook('dialer', 'sig');
+            self::json(['ok' => false, 'error' => 'invalid_token'], 401);
+        }
+        $vt = self::header('Validation-Token');   // RingCentral: al crear la suscripción pide que se devuelva esta cabecera
+        if ($vt !== '' && preg_match('/^[A-Za-z0-9._\-]{1,200}$/', $vt) === 1) {
+            Integrations::webhook('dialer', 'ok', 'validación de RingCentral');
+            self::json(['ok' => true, 'validated' => true], 200, ['Validation-Token: ' . $vt]);
+        }
+        $max = \Captacion\Services\Dialer::MAX_BODY;
+        if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $max) {
+            self::json(['ok' => false, 'error' => 'payload_too_large'], 413);
+        }
+        $raw = (string) file_get_contents('php://input', false, null, 0, $max + 1);
+        if (strlen($raw) > $max) {
+            self::json(['ok' => false, 'error' => 'payload_too_large'], 413);
+        }
+        $body = json_decode($raw, true);
+        if (!is_array($body)) {
+            parse_str($raw, $body);   // algunas apps mandan formulario
+        }
+        if (!is_array($body) || !$body) {
+            self::json(['ok' => false, 'error' => 'invalid_body'], 400);
+        }
+        $r = \Captacion\Services\Dialer::ingest($body, $raw);
+        Integrations::webhook('dialer', 'ok', $r['matched'] ? 'llamada registrada' : 'evento sin prospecto (' . ($r['reason'] ?? '') . ')');
+        self::json(['ok' => true, 'matched' => $r['matched']]);
     }
 
     // --- Meta Lead Ads -------------------------------------------------------------------------------------------------------------

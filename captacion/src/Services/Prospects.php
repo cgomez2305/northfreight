@@ -66,7 +66,7 @@ final class Prospects
     /** ¿Puede este usuario actuar sobre el prospecto? Administradores, siempre; agentes, solo si está asignado a ellos. */
     public static function canAct(array $user, int $id): bool
     {
-        if (($user['role'] ?? '') === 'admin') {
+        if (in_array($user['role'] ?? '', ['admin', 'supervisor'], true)) {   // fase BD: el supervisor trabaja todos los prospectos
             return true;
         }
         if (($user['role'] ?? '') !== 'caller') {
@@ -160,6 +160,8 @@ final class Prospects
             'fl' => LeadQuery::multi($in['fl'] ?? null, static fn(string $v): ?string => isset(self::FLEETS[$v]) ? $v : null),
             'ag' => isset(self::AGES[$ag]) ? $ag : 0, 'ph' => $s('ph', 4) === 'mail' ? 'mail' : '', 'now' => $s('now', 1) === '1' ? '1' : '',
             'ow' => preg_match('/^(none|[1-9]\d{0,9})$/', $s('ow', 10)) === 1 ? $s('ow', 10) : '',   // fase BC: agente asignado (none = bolsa general); solo administradores
+            'mu' => preg_match('/^\d{1,4}$/', $s('mu', 4)) === 1 && (int) $s('mu', 4) > 0 ? (int) $s('mu', 4) : 0,   // fase BD: unidades mínimas (p. ej. 6 = más de 5)
+            'xu' => preg_match('/^\d{1,4}$/', $s('xu', 4)) === 1 && (int) $s('xu', 4) > 0 ? (int) $s('xu', 4) : 0,   // y máximas
         ];
     }
 
@@ -233,6 +235,14 @@ final class Prospects
             if ($fl) {
                 $w[] = '(' . implode(' OR ', $fl) . ')';
             }
+        }
+        if (($f['mu'] ?? 0) > 0) {
+            $w[] = 'p.fleet_size >= ?';
+            $params[] = (int) $f['mu'];
+        }
+        if (($f['xu'] ?? 0) > 0) {
+            $w[] = 'p.fleet_size <= ?';
+            $params[] = (int) $f['xu'];
         }
         if ($f['ag'] > 0) {
             $w[] = 'p.authority_granted_at >= ?';
@@ -391,11 +401,13 @@ final class Prospects
 
     /**
      * Modo llamada: el siguiente prospecto de la «Lista de hoy» que se puede llamar AHORA, por prioridad, sin los que se saltaron en esta sesión.
-     * @param list<int> $skip @return array{row:?array,left:int}
+     * @param list<int> $skip @param array $base filtros de una lista guardada (fase BD) @return array{row:?array,left:int}
      */
-    public static function nextForCall(int $now, array $skip): array
+    public static function nextForCall(int $now, array $skip, array $base = []): array
     {
-        $f = self::filters(['tab' => 'today', 'now' => '1']);
+        $f = ['tab' => 'today', 'now' => '1'] + self::filters($base);   // fase BD: con una lista, el Modo llamada recorre solo esa lista (siempre la de hoy y llamables ya)
+        $f['tab'] = 'today';
+        $f['now'] = '1';
         [$sql, $p] = self::where($f, $now);
         $skip = array_values(array_unique(array_filter(array_map('intval', $skip))));
         if ($skip) {

@@ -18,7 +18,7 @@ $sl = isset(Prospects::LANGS[(string) ($r['lang'] ?? '')]) ? (string) $r['lang']
 ob_start();
 ?>
           <details class="pc__script" data-script<?= $mode === 'call' ? ' open' : '' ?>>
-            <summary><?= Ui::icon('file') ?>Guion de la llamada</summary>
+            <summary><?= Ui::icon('file') ?>Guion de la llamada<?php if (!empty($script['id'])): ?> <span class="muted">· <?= $e($script['name']) ?>, versión <?= $e($script['version']) ?></span><?php endif; ?></summary>
             <div class="pc__sl seg seg--tight" role="group" aria-label="Idioma del guion" data-script-lang hidden>
               <?php foreach (ProspectScript::LANGS as $l => $ll): ?><button class="seg__i<?= $sl === $l ? ' is-on' : '' ?>" type="button" data-lang="<?= $e($l) ?>" aria-pressed="<?= $sl === $l ? 'true' : 'false' ?>"><?= $e($ll) ?></button><?php endforeach; ?>
             </div>
@@ -38,12 +38,19 @@ ob_start();
               <button class="btn btn--primary" type="button" data-vcall="<?= $e($id) ?>" data-sdk="<?= $e(\Captacion\Services\Vonage::SDK_URL) ?>" data-sri="<?= $e(\Captacion\Services\Vonage::SDK_SRI) ?>" aria-label="Llamar con Vonage a <?= $e($name) ?>"><?= Ui::icon('phone') ?><span class="btn__t">Llamar con Vonage</span></button>
               <span class="pc__num mono"><?= $e($phoneTxt) ?></span>
               <span class="pc__local">Allá son las <?= $e($tz['local_hm']) ?> <?= $e($tz['zone_label']) ?><?= $tz['multi'] ? ' · dos zonas horarias' : '' ?></span>
-              <?php if ($showPhone): ?><a class="link pc__tel" href="tel:<?= $e($r['phone']) ?>">Desde mi teléfono</a><?php endif; ?>
+              <?php if (!empty($dialer)): ?><form method="post" action="/prospectos/<?= $e($id) ?>/dial" data-dial><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="back" value="<?= $e($back) ?>"><button class="btn btn--secondary btn--sm" type="submit">Con <?= $e($dialer) ?></button></form><span class="pc__dmsg" data-dial-msg role="status" aria-live="polite"></span>
+              <?php elseif ($showPhone): ?><a class="link pc__tel" href="tel:<?= $e($r['phone']) ?>">Desde mi teléfono</a><?php endif; ?>
               <div class="vcall" data-vcall-box hidden>
                 <span class="vcall__st" data-vcall-status role="status" aria-live="polite"></span><span class="vcall__t mono" data-vcall-timer></span>
                 <button class="btn btn--secondary btn--sm" type="button" data-vcall-mute aria-pressed="false">Silenciar</button>
                 <button class="btn btn--danger btn--sm" type="button" data-vcall-hang>Colgar</button>
               </div>
+            <?php elseif ($tz['allowed'] && !empty($dialer)): ?>
+              <form method="post" action="/prospectos/<?= $e($id) ?>/dial" data-dial><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="back" value="<?= $e($back) ?>">
+                <button class="btn btn--primary" type="submit" aria-label="Llamar con <?= $e($dialer) ?> a <?= $e($name) ?>"><?= Ui::icon('phone') ?><span class="btn__t">Llamar con <?= $e($dialer) ?></span></button></form>
+              <span class="pc__num mono"><?= $e($phoneTxt) ?></span>
+              <span class="pc__local">Allá son las <?= $e($tz['local_hm']) ?> <?= $e($tz['zone_label']) ?><?= $tz['multi'] ? ' · dos zonas horarias' : '' ?></span>
+              <span class="pc__dmsg" data-dial-msg role="status" aria-live="polite"></span>
             <?php elseif ($tz['allowed'] && !$showPhone): ?>
               <form method="post" action="/prospectos/<?= $e($id) ?>/reveal"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="back" value="<?= $e($back) ?>">
                 <button class="btn btn--primary" type="submit" aria-label="Mostrar el número de <?= $e($name) ?> para llamar"><?= Ui::icon('eye') ?><span class="btn__t">Mostrar número</span></button></form>
@@ -113,6 +120,7 @@ ob_start();
             <?php if ($r['email'] && !$isAgent): ?><div class="pc__mail"><dt>Correo en FMCSA</dt><dd class="mono"><?= $e($r['email']) ?></dd></div><?php endif; ?>
             <?php if (!empty($r['email_opt_out_at'])): ?><div class="pc__mail"><dt>Correos</dt><dd>Se dio de baja el <?= $e(Fmt::date((string) $r['email_opt_out_at'])) ?></dd></div>
             <?php elseif (isset($mailed[$id])): ?><div class="pc__mail"><dt>Último correo en lote</dt><dd><?= $e(Fmt::date($mailed[$id]['sent_at'])) ?> · <?= $e($mailed[$id]['name']) ?><small><?= !empty($mailed[$id]['replied']) ? 'Respondió' : (!empty($mailed[$id]['clicked']) ? 'Hizo clic en un enlace' : ($mailed[$id]['opened'] ? 'Lo abrió' : 'Sin abrir todavía')) ?></small></dd></div><?php endif; ?>
+            <?php if (isset($dlast[$id])): $dl = $dlast[$id]; ?><div><dt>Llamadas por <?= $e(\Captacion\Services\Dialer::PROVIDERS[$dl['provider']] ?? 'app') ?></dt><dd><?= $e($dl['n']) ?> · la última el <?= $e(Fmt::date((string) $dl['created_at'])) ?><?= (int) $dl['answered'] === 1 ? ' · contestó' . ((int) $dl['duration'] > 0 ? ' · ' . $e(Fmt::dur((int) $dl['duration'])) : '') : ' · sin respuesta' ?></dd></div><?php endif; ?>
             <?php if (isset($vlast[$id])): $vl = $vlast[$id]; ?><div><dt>Última llamada por Vonage</dt><dd><?= $e(Fmt::date((string) $vl['created_at'])) ?> · <?= $vl['answered_at'] !== null ? 'contestó' . ((int) $vl['duration'] > 0 ? ' · ' . $e(Fmt::dur((int) $vl['duration'])) : '') : $e(mb_strtolower(\Captacion\Services\Vonage::STATUS_LABELS[$vl['status']] ?? $vl['status'])) ?></dd></div><?php endif; ?>
             <?php foreach (\Captacion\Services\ProspectAutoMail::KINDS as $ak => [$alabel]): if (!isset($am[$ak])) { continue; } $a1 = $am[$ak]; ?><div class="pc__mail"><dt><?= $e($alabel) ?></dt><dd><?= $a1['status'] === 'sent' ? 'Enviado el ' . $e(Fmt::date((string) $a1['sent_at'])) : ($a1['status'] === 'queued' ? 'Programado' : ($a1['status'] === 'failed' ? 'Falló el envío' : 'No se envió: ' . $e((string) $a1['skip_reason']))) ?></dd></div><?php endforeach; ?>
           </dl>
