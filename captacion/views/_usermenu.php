@@ -16,6 +16,7 @@ $tp = $prefs['theme'] ?? 'auto';
     <?php endforeach; ?>
   </div>
 </div>
+<div class="dd__grp"><a class="dd__item" href="/ayuda"><?= Ui::icon('info') ?><span class="dd__sw-t">Guía de uso</span></a></div>
 <?php if (empty($isRestricted)): $kon = ($prefs['keys'] ?? 'on') !== 'off'; ?>
 <div class="dd__grp">
   <a class="dd__item" href="/#cola"><span class="dd__ic" aria-hidden="true"><i class="dot<?= !empty($sysOk) ? ' is-ok' : '' ?>"></i></span><span class="dd__sw-t">Estado del sistema</span><span class="dd__state"><?= !empty($sysOk) ? 'Al día' : 'Revisar' ?></span></a>

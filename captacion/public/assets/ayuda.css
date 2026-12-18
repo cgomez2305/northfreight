@@ -1,0 +1,15 @@
+/* Guía de uso (/ayuda, fase BE): todas las cuentas. Sobre panel.css. */
+.ay-roles{margin-top:16px}
+.ay-grid{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;align-items:start;margin-top:16px}
+.ay-toc{position:sticky;top:16px;padding:16px;display:grid;gap:8px}
+.ay-toc ol{margin:0;padding-left:18px;list-style:decimal;display:grid;gap:6px;font-size:var(--fs-sm)}
+.ay-body{display:grid;gap:16px;min-width:0}
+.ay-sec{padding:20px 24px;display:grid;gap:12px;scroll-margin-top:16px}
+.ay-h{margin:0;font-size:var(--fs-xl);font-weight:600;color:var(--ink)}
+.ay-sec p{margin:0;line-height:1.6;color:var(--ink-2)}
+.ay-sec b{color:var(--ink);font-weight:600}
+.ay-steps,.ay-list{margin:0;padding-left:22px;list-style:decimal;display:grid;gap:8px;line-height:1.6;color:var(--ink-2)}
+.ay-list{list-style:disc}
+.ay-short,.ay-key{border-color:var(--accent-line)}
+@media (max-width:900px){.ay-grid{grid-template-columns:minmax(0,1fr)}.ay-toc{position:static}}
+@media (max-width:760px){.ay-sec{padding:16px}}

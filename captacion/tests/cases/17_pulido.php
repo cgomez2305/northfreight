@@ -27,6 +27,8 @@ return static function (array $ctx): void {
         '/prospectos/correos' => ['comms', 'pmail'], '/prospectos/correos/nueva' => ['comms', 'pmail'],
         // Fase AM
         '/importar' => ['datos'],
+        // Fase BD y BE
+        '/guiones' => ['guiones'], '/guiones/nuevo' => ['guiones'], '/equipo' => ['config', 'cfg-usuarios', 'equipo'], '/ayuda' => ['ayuda'],
     ];
     $s = Panel::start($ctx, 'panel-pol');
     $admin = Panel::user('admin');

@@ -12,6 +12,8 @@ require dirname(__DIR__) . '/src/bootstrap.php';
 use Captacion\Controllers\ActividadController;
 use Captacion\Controllers\AjaxController;
 use Captacion\Controllers\AuthController;
+use Captacion\Controllers\AyudaController;
+use Captacion\Controllers\EquipoController;
 use Captacion\Controllers\GuionesController;
 use Captacion\Controllers\ComunicacionesController;
 use Captacion\Controllers\ConfigController;
@@ -156,6 +158,10 @@ switch (true) {
         ProspectosController::route(($m[1] ?? '') !== '' ? $m[1] : null, ($m[2] ?? '') !== '' ? $m[2] : null);
     case preg_match('#^/referidos(?:/(new|confirm|module|\d{1,12})(?:/([a-z]{3,10}))?)?$#', $path, $m) === 1:
         ReferidosController::route(($m[1] ?? '') !== '' ? $m[1] : null, ($m[2] ?? '') !== '' ? $m[2] : null);
+    case preg_match('#^/equipo(?:/(invitar|confirmar|bloquear|\d{1,12})(?:/(enlace|2fa|desactivar|activar))?)?$#', $path, $m) === 1:   // fase BE: el supervisor gestiona a los agentes
+        EquipoController::route(($m[1] ?? '') !== '' ? $m[1] : null, ($m[2] ?? '') !== '' ? $m[2] : null);
+    case $path === '/ayuda' || $path === '/ayuda/bienvenida':   // fase BE: guía de uso por rol
+        AyudaController::route($path);
     case preg_match('#^/guiones(?:/(nuevo|general|\d{1,12})(?:/(guardar|publicar|retirar|borrar|restaurar))?)?$#', $path, $m) === 1:   // fase BD: guiones del supervisor
         GuionesController::route(($m[1] ?? '') !== '' ? $m[1] : null, ($m[2] ?? '') !== '' ? $m[2] : null);
     case preg_match('#^/vacantes(?:/(new|\d{1,12})(?:/([a-z]{3,10}))?)?$#', $path, $m) === 1:

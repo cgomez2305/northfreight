@@ -58,13 +58,17 @@ $ni = static function (string $href, string $icon, string $label, string $key, a
 <?php if (!empty($isCaller)): ?>
       <?= $ni('/prospectos', 'phone', 'Mis llamadas', ($_SERVER['REQUEST_URI'] ?? '') === '/prospectos/llamar' || str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar?') ? 'x' : 'prospectos') ?>
       <?= $ni('/prospectos/llamar', 'zap', 'Modo llamada', str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar') ? 'prospectos' : 'x') ?>
+      <?= $ni('/ayuda', 'info', 'Guía de uso', 'ayuda') ?>
 <?php elseif (!empty($isSupervisor)): ?>
       <?= $ni('/prospectos', 'phone', 'Prospectos', str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar') ? 'x' : 'prospectos') ?>
       <?= $ni('/prospectos/llamar', 'zap', 'Modo llamada', str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar') ? 'prospectos' : 'x') ?>
       <?= $ni('/guiones', 'file', 'Guiones', 'guiones') ?>
+      <?= $ni('/equipo', 'users', 'Equipo', 'equipo') ?>
+      <?= $ni('/ayuda', 'info', 'Guía de uso', 'ayuda') ?>
 <?php elseif (!empty($isViewer)): ?>
       <?= $ni('/resultados', 'bar-chart', 'Resultados', 'resultados') ?>
       <?= $ni('/informes', 'file', 'Informes', 'informes') ?>
+      <?= $ni('/ayuda', 'info', 'Guía de uso', 'ayuda') ?>
 <?php else: ?>
       <?= $ni('/', 'dashboard', 'Dashboard', 'dashboard') ?>
       <?= $ni(\Captacion\Services\Prefs::home((string) ($prefs['lmode'] ?? 'lista')), 'users', 'Leads', in_array($active, ['leads', 'pipeline'], true) && ($_GET['v'] ?? '') === '' ? $active : 'leads') ?>
@@ -148,6 +152,15 @@ $ni = static function (string $href, string $icon, string $label, string $key, a
       </div>
     </header>
     <main id="main" class="main" tabindex="-1">
+<?php
+// fase BE: aviso de bienvenida con la guía de uso, solo en la pantalla de inicio de cada rol y hasta que la persona lo oculte
+$wRole = (string) ($user['role'] ?? '');
+$wHome = ['caller' => '/prospectos', 'supervisor' => '/prospectos', 'viewer' => '/resultados', 'admin' => '/'][$wRole] ?? '';
+$wPath = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
+if (isset($prefs) && ($prefs['welcome'] ?? 'on') !== 'off' && $wHome !== '' && $wPath === $wHome): ?>
+      <div class="flash" role="note" aria-label="Bienvenida"><?= Ui::icon('info') ?><span class="flash__t">Hola, <?= $e(strtok((string) $user['name'], ' ')) ?>. ¿Primera vez aquí? La <a href="/ayuda">Guía de uso</a> te explica paso a paso <?= ['caller' => 'cómo trabajar tu lista de llamadas', 'supervisor' => 'cómo invitar a tus agentes, asignarles prospectos y pasarles el guion', 'viewer' => 'qué ves en Resultados e Informes', 'admin' => 'cada tipo de cuenta, cómo invitar al equipo y qué configurar'][$wRole] ?>. Siempre la tienes en el menú de tu cuenta.</span>
+        <form method="post" action="/ayuda/bienvenida"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="back" value="<?= $e($wHome) ?>"><button class="link" type="submit">Ocultar</button></form></div>
+<?php endif; ?>
       <?php if (!empty($flash)): ?><div class="flash flash--<?= $flash['ok'] ? 'ok' : 'bad' ?>" role="<?= $flash['ok'] ? 'status' : 'alert' ?>" data-flash><?= Ui::icon($flash['ok'] ? 'check-circle' : 'alert') ?><span class="flash__t"><?= $e($flash['msg']) ?></span><?php if (!empty($flash['undo'])): ?>
         <form class="flash__u" method="post" action="/undo"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="token" value="<?= $e($flash['undo']) ?>"><input type="hidden" name="back" value="<?= $e(preg_match('#^/[A-Za-z0-9_/\-]{0,60}(\?[A-Za-z0-9_%=&.\-+]{0,800})?$#', (string) ($_SERVER['REQUEST_URI'] ?? '/')) === 1 ? $_SERVER['REQUEST_URI'] : '/') ?>"><button class="link" type="submit" data-undo-form><?= Ui::icon('undo') ?>Deshacer</button></form><?php endif; ?></div><?php endif; ?>
       <?= $content ?>
@@ -164,6 +177,7 @@ $ni = static function (string $href, string $icon, string $label, string $key, a
   <a class="tab<?= $active === 'prospectos' && !str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar') ? ' is-on' : '' ?>" href="/prospectos"><?= Ui::icon('phone') ?><span>Prospectos</span></a>
   <a class="tab<?= str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar') ? ' is-on' : '' ?>" href="/prospectos/llamar"><?= Ui::icon('zap') ?><span>Modo llamada</span></a>
   <a class="tab<?= $active === 'guiones' ? ' is-on' : '' ?>" href="/guiones"><?= Ui::icon('file') ?><span>Guiones</span></a>
+  <a class="tab<?= $active === 'equipo' ? ' is-on' : '' ?>" href="/equipo"><?= Ui::icon('users') ?><span>Equipo</span></a>
 <?php elseif (!empty($isViewer)): ?>
   <a class="tab<?= $active === 'resultados' ? ' is-on' : '' ?>" href="/resultados"><?= Ui::icon('bar-chart') ?><span>Resultados</span></a>
   <a class="tab<?= $active === 'informes' ? ' is-on' : '' ?>" href="/informes"><?= Ui::icon('file') ?><span>Informes</span></a>

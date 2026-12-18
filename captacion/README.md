@@ -1487,3 +1487,37 @@ Migración `024_listas_guiones_apps.sql` (`php captacion/bin/migrate.php`):
 - Las listas guardan filtros, no una selección fija de prospectos.
 - «Mi día» no incluye las llamadas registradas por la app.
 - El supervisor no tiene Reportes: las métricas del equipo son las de la tarjeta «Agentes de llamadas · hoy».
+
+## 41. Equipo del supervisor y guía de uso (fase BE, 2026-12-18)
+
+Carlos: «crea una guía, un onboarding para todos los usuarios, que se pueda consultar en caso de que no sepa cómo invitar a los agentes de las llamadas; el supervisor puede invitar». Sin migraciones ni variables nuevas.
+
+**Equipo (`/equipo`, `EquipoController`)**
+- Para supervisor (en su menú) y administrador (pestaña «Equipo» de Prospectos).
+- Gestiona **solo cuentas de agente de llamadas**:
+  - invitar (nombre y correo; el rol es siempre `caller`, aunque el formulario mande otro);
+  - **Enlace nuevo** (para quien no activó a tiempo);
+  - **Reiniciar acceso** (contraseña y 2FA, para quien perdió el teléfono);
+  - **Desactivar** (sus prospectos abiertos vuelven a la bolsa) y **Activar**.
+- Sobre administradores, supervisores o lectores responde 404, no cambia nada y lo registra como `caller_forbidden`. Supervisores y lectores siguen en Configuración > Usuarios, solo para el administrador.
+- **Identidad confirmada:** cada cambio exige contraseña y un código nuevo (`Services\Reauth`, 10 minutos, la misma ventana que Configuración), con «Bloquear ahora». Todo con CSRF y en Actividad con quién lo hizo (`user_invite`, `user_relink`, `user_reset_2fa`, `user_deactivate`, `user_activate`; `invited_by` = el supervisor).
+- El enlace de invitación se muestra **una vez**, con un **mensaje listo para enviar** por WhatsApp o correo (pasos de activación, apps de códigos, códigos de recuperación y dónde está la guía) y el botón «Copiar el mensaje».
+- La lista muestra estado, asignados y llamadas de hoy y último acceso. La tarjeta «Agentes de llamadas · hoy» de Prospectos lleva aquí con «Gestionar agentes».
+
+**Guía de uso (`/ayuda`, `AyudaController`)**
+- Para todas las cuentas: en el menú de la cuenta, y en el menú lateral del agente, del supervisor y del lector.
+- Contenido según el rol, con índice:
+  - **Todas:** primeros pasos (activar la cuenta, contraseña de 12 caracteres, app de códigos, códigos de recuperación, sesión de 8 y 24 horas) y «Si algo no funciona».
+  - **Quien llama:** la lista de llamadas (pestañas, «solo llamables ahora», filtros y unidades), llamar y registrar, listas y «Mi día», reglas.
+  - **Supervisor y administrador:** invitar a un agente paso a paso (`/ayuda#invitar`, enlazado desde Equipo), asignar prospectos, guiones.
+  - **Administrador:** su parte (Configuración).
+  - **Lector:** resultados e informes.
+- Cada cuenta ve su guía. El administrador puede ver la de cualquier rol (`?rol=`) y el supervisor también la del agente.
+- **Aviso de bienvenida:** sale en la pantalla de inicio de cada rol (agente y supervisor `/prospectos`, lector `/resultados`, administrador `/`) hasta que se pulsa «Ocultar». Es un `POST /ayuda/bienvenida` con CSRF que guarda la preferencia `welcome=off` en `user_prefs`; la vuelta solo acepta rutas internas.
+- El texto de la guía describe lo que el panel hace hoy: si cambia una pantalla, se actualiza `views/ayuda.php`.
+
+**Pruebas y verificación**
+- `59_equipo_ayuda`, 43 casos: bienvenida y ocultar, guía por rol, Equipo bloqueado sin confirmar, invitar solo agentes, enlace que no se repite, correo repetido, 404 sobre otros roles, desactivar y liberar, «Bloquear ahora» y vista del administrador.
+- `39_security_o`: las rutas nuevas en las matrices de anónimo, lector, agente y supervisor.
+- `17_pulido` y `36_css_classes` cubren `/equipo`, `/ayuda` y también `/guiones` (de paso se definieron `.gl-row__a` y `.gl-form`, que no tenían regla).
+- axe-core sin violaciones en Equipo y la guía (supervisor a 1440 y agente a 390).

@@ -90,7 +90,7 @@ $cronAt = is_array($cron) ? ($cron['at'] ?? null) : null;
 </div>
 
 <?php if ($isAdm): ?>
-<?php $stabs = [['/prospectos', 'Llamadas', true], ['/prospectos/correos', 'Correos en lote', false], ['/guiones', 'Guiones', false]]; $stabsLabel = 'Secciones de prospectos'; require __DIR__ . '/_stabs.php'; ?>
+<?php $stabs = [['/prospectos', 'Llamadas', true], ['/prospectos/correos', 'Correos en lote', false], ['/guiones', 'Guiones', false], ['/equipo', 'Equipo', false]]; $stabsLabel = 'Secciones de prospectos'; require __DIR__ . '/_stabs.php'; ?>
 <?php require __DIR__ . '/_prospect_add.php'; ?>
 <?php endif; ?>
 <?php if (!$isAgent && !empty($callerBoard)): require __DIR__ . '/_prospect_agents.php'; endif; ?>

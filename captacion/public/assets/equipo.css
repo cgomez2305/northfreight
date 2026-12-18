@@ -1,0 +1,7 @@
+/* Equipo de llamadas (/equipo, fase BE): supervisor y administrador. Sobre panel.css, config.css y cfg-usuarios.css. */
+.cfg-unlock,.cfg-ok,.cfg-card{margin-top:16px}
+.us-grid--eq{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+.eq-err{display:block;margin-top:4px;color:var(--bad);font-size:var(--fs-sm);font-weight:500}
+.eq-once{display:grid;gap:12px}
+.eq-once textarea{font-size:var(--fs-sm);line-height:1.5}
+@media (max-width:760px){.us-grid--eq{grid-template-columns:minmax(0,1fr)}.cfg-unlock{grid-template-columns:minmax(0,1fr)}}

@@ -24,7 +24,7 @@ $custom = $general['en'] !== ProspectScript::DEFAULTS['en'] || $general['es'] !=
   </div>
 </div>
 
-<?php if (!empty($isAdminView)): $stabs = [['/prospectos', 'Llamadas', false], ['/prospectos/correos', 'Correos en lote', false], ['/guiones', 'Guiones', true]]; $stabsLabel = 'Secciones de prospectos'; require __DIR__ . '/_stabs.php'; endif; ?>
+<?php if (!empty($isAdminView)): $stabs = [['/prospectos', 'Llamadas', false], ['/prospectos/correos', 'Correos en lote', false], ['/guiones', 'Guiones', true], ['/equipo', 'Equipo', false]]; $stabsLabel = 'Secciones de prospectos'; require __DIR__ . '/_stabs.php'; endif; ?>
 
 <section class="card gl-how" aria-labelledby="gl-how-t">
   <h2 class="label" id="gl-how-t">Qué guion ve cada agente</h2>
