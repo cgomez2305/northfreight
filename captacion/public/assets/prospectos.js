@@ -8,19 +8,18 @@
   var KEY = 'ns-prospect-next';
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var rows = Array.prototype.slice.call(document.querySelectorAll('details[data-pr]'));
-  rows.forEach(function (d) {
-    d.addEventListener('toggle', function () {
-      if (!d.open) return;
-      rows.forEach(function (o) { if (o !== d && o.open) o.open = false; });
-    });
-  });
-  document.querySelectorAll('.pc form, .pcall form').forEach(function (f) {
-    if (f.hasAttribute('data-dial')) return;
-    f.addEventListener('submit', function () {
-      var li = f.closest('.pc'), nx = li && li.nextElementSibling;
-      try { if (f.hasAttribute('data-pr-form') && nx && nx.id) sessionStorage.setItem(KEY, nx.id); } catch (e) {}
-      setTimeout(function () { f.querySelectorAll('button').forEach(function (b) { b.disabled = true; }); }, 0);
-    });
+  // Delegado (fase BH, scroll infinito): sirve también para las filas que llegan después
+  document.addEventListener('toggle', function (e) {
+    var d = e.target;
+    if (!d.matches || !d.matches('details[data-pr]') || !d.open) return;
+    document.querySelectorAll('details[data-pr]').forEach(function (o) { if (o !== d && o.open) o.open = false; });
+  }, true);
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (!f.closest || !f.closest('.pc, .pcall') || f.hasAttribute('data-dial')) return;
+    var li = f.closest('.pc'), nx = li && li.nextElementSibling;
+    try { if (f.hasAttribute('data-pr-form') && nx && nx.id) sessionStorage.setItem(KEY, nx.id); } catch (err) {}
+    setTimeout(function () { f.querySelectorAll('button').forEach(function (b) { b.disabled = true; }); }, 0);
   });
   var want = null;
   try { want = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY); } catch (e) {}
@@ -32,7 +31,7 @@
 
   // Guion: inglés o español (sin JS se ven los dos; el idioma elegido se recuerda en este navegador)
   var LK = 'ns-script-lang';
-  document.querySelectorAll('[data-script]').forEach(function (box) {
+  var initScripts = function (root) { root.querySelectorAll('[data-script]').forEach(function (box) {
     var seg = box.querySelector('[data-script-lang]');
     if (!seg) return;
     seg.hidden = false;
@@ -44,7 +43,8 @@
     try { saved = localStorage.getItem(LK); } catch (e) {}
     if (saved === 'en' || saved === 'es') show(saved);
     seg.querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { var l = b.getAttribute('data-lang'); show(l); try { localStorage.setItem(LK, l); } catch (e) {} }); });
-  });
+  }); };
+  initScripts(document);
 
   // Fase AV: llamadas por Vonage desde el navegador. El SDK (versión fija, con SRI) se descarga SOLO al pulsar «Llamar con Vonage». El servidor comprueba horario,
   // «No llamar más» y teléfono, y entrega un ticket de un solo uso: el navegador nunca decide a qué número se llama. Una llamada a la vez.
@@ -81,7 +81,7 @@
       });
     }, 2500);
   };
-  document.querySelectorAll('[data-vcall]').forEach(function (btn) {
+  var initVcall = function (root) { root.querySelectorAll('[data-vcall]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       if (V.callId) { vsay('Ya hay una llamada en curso.'); return; }
       V.btn = btn; btn.disabled = true; vsay('Conectando…');
@@ -111,7 +111,8 @@
         V.rowId = null; vend(m);
       });
     });
-  });
+  }); };
+  initVcall(document);
   document.addEventListener('click', function (e) {
     var h = e.target.closest('[data-vcall-hang]'), m = e.target.closest('[data-vcall-mute]');
     if (h && V.client && V.callId) V.client.hangup(V.callId).catch(function () {});
@@ -137,7 +138,7 @@
   var etToday = function () {
     try { var p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); return new Date(p + 'T12:00:00Z'); } catch (e) { return new Date(); }
   };
-  document.querySelectorAll('[data-qd]').forEach(function (q) {
+  var initQd = function (root) { root.querySelectorAll('[data-qd]').forEach(function (q) {
     var inp = q.parentNode.querySelector('input[type=date]');
     if (!inp) return;
     q.hidden = false;
@@ -148,9 +149,10 @@
       b.addEventListener('click', function () { inp.value = inp.value === b.getAttribute('data-v') ? '' : b.getAttribute('data-v'); mark(); });
     });
     inp.addEventListener('change', mark); mark();
-  });
+  }); };
+  initQd(document);
   // Fase BD: «Llamar con la app». Pide el enlace al servidor (comprueba asignación, horario y topes) y lo abre; https en pestaña nueva. Sin JS, página intermedia.
-  document.querySelectorAll('form[data-dial]').forEach(function (f) {
+  var initDial = function (root) { root.querySelectorAll('form[data-dial]').forEach(function (f) {
     f.addEventListener('submit', function (ev) {
       if (!window.fetch || !window.FormData) return;
       ev.preventDefault();
@@ -165,5 +167,47 @@
         .catch(function () { if (msg) msg.textContent = 'No se pudo abrir la app. Recarga la página e inténtalo de nuevo.'; })
         .then(function () { if (b) setTimeout(function () { b.disabled = false; }, 1500); });
     });
-  });
+  }); };
+  initDial(document);
+
+  // Fase BH (Carlos: «que la tabla tenga un scroll infinito en vez de la paginación»): con JS se oculta la paginación y, al acercarse al final, se trae la página
+  // siguiente (la misma URL que su enlace «Página siguiente»), se añaden sus filas y se les dan los mismos comportamientos. «Cargar más» queda para teclado y por si
+  // falla la carga. Sin JS (o sin IntersectionObserver), la paginación de siempre.
+  var list = document.querySelector('[data-plist]'), foot = document.querySelector('[data-plist-f]');
+  if (list && foot && foot.getAttribute('data-next') && window.fetch && window.DOMParser && 'IntersectionObserver' in window) {
+    var next = foot.getAttribute('data-next'), busy = false, start = parseInt(foot.getAttribute('data-start'), 10) || 1, total = foot.getAttribute('data-total') || '';
+    var cnt = foot.querySelector('[data-plist-count]'), pgn = foot.querySelector('.pg');
+    if (pgn) pgn.hidden = true;
+    var more = document.createElement('button');
+    more.type = 'button'; more.className = 'btn btn--secondary btn--sm'; more.textContent = 'Cargar más';
+    var st = document.createElement('span');
+    st.className = 'muted'; st.setAttribute('role', 'status');
+    foot.appendChild(more); foot.appendChild(st);
+    var fmt = function (n) { try { return n.toLocaleString('es'); } catch (e) { return String(n); } };
+    var done = function () { io.disconnect(); more.remove(); st.textContent = 'Ya están todos.'; };
+    var load = function () {
+      if (busy || !next) return;
+      busy = true; more.disabled = true; st.textContent = 'Cargando más prospectos…';
+      fetch(next, { credentials: 'same-origin', headers: { 'Accept': 'text/html' } })
+        .then(function (r) { if (!r.ok) throw new Error('http'); return r.text(); })
+        .then(function (html) {
+          var doc = new DOMParser().parseFromString(html, 'text/html'), added = 0;
+          doc.querySelectorAll('[data-plist] > li').forEach(function (li) {
+            if (li.id && document.getElementById(li.id)) return;   // la lista cambió entre páginas: sin repetidos
+            var n = document.importNode(li, true);
+            list.appendChild(n); initScripts(n); initVcall(n); initQd(n); initDial(n); added++;
+          });
+          var f2 = doc.querySelector('[data-plist-f]');
+          next = f2 ? f2.getAttribute('data-next') : null;
+          if (cnt) cnt.textContent = 'Mostrando ' + fmt(start) + ' a ' + fmt(start + list.children.length - 1) + (total ? ' de ' + fmt(parseInt(total, 10)) : '');
+          st.textContent = added ? added + ' más' : '';
+          if (!next) done();
+        })
+        .catch(function () { st.textContent = 'No se pudieron cargar más. Pulsa «Cargar más» para reintentar.'; })
+        .then(function () { busy = false; more.disabled = false; });
+    };
+    more.addEventListener('click', load);
+    var io = new IntersectionObserver(function (es) { if (es[0].isIntersecting) load(); }, { rootMargin: '0px 0px 600px 0px' });
+    io.observe(foot);
+  }
 })();

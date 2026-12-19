@@ -382,7 +382,7 @@ final class Prospects
         // Fase BH (Carlos: «la prioridad alta no es que tenga calificación A, es que se alineen ciertos factores muy buenos»): alta = interés real del carrier
         // (respondió o hizo clic en un correo, pidió esta hora, seguimiento de «Interesado») o el «momento ideal» de ProspectGrade::prime con 1 intento como mucho.
         // La calificación por sí sola llega como mucho a media (40 % de su puntuación).
-        $sql = '(60 * ' . self::REPLIED_NEW . ' + 60 * ' . self::CLICKED_NEW . "
+        $sql = '(80 * ' . self::REPLIED_NEW . ' + 60 * ' . self::CLICKED_NEW . "
             + 60 * (p.callback_exact = 1 AND p.next_call_at IS NOT NULL AND p.next_call_at <= ?)
             + 60 * (p.status = 'interested' AND p.next_call_at IS NOT NULL AND p.next_call_at <= ?)
             + 15 * (p.status = 'talked' AND p.next_call_at IS NOT NULL AND p.next_call_at <= ?)

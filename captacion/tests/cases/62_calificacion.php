@@ -164,6 +164,10 @@ return static function (array $ctx): void {
     $pg = $panel->get('/prospectos?tab=all')['body'];
     T::ok(str_contains($pg, 'aria-label="Filtrar por calificación"') && str_contains($pg, 'gr=A') && str_contains($pg, 'Calificación <b>A</b>') && str_contains($pg, 'Calificación y estado'),
         'Prospectos: filtro rápido por letra a la vista (con cuántos hay) y la calificación como etiqueta en cada fila');
+    // Scroll infinito (Carlos: «que la tabla tenga un scroll infinito en vez de la paginación»): la lista dice dónde está la página siguiente y esa página trae sus filas
+    T::ok(str_contains($pg, 'data-plist') && preg_match('/data-next="([^"]*page=2[^"]*)"/', $pg, $nx) === 1 && str_contains($pg, 'class="pg"'), 'scroll infinito: la lista marca la página siguiente (y deja la paginación para quien no tiene JS)');
+    $p2 = $panel->get(html_entity_decode($nx[1] ?? ''))['body'];
+    T::ok(substr_count($p2, 'class="pc') > 0 && str_contains($p2, 'Ver desde el principio') && str_contains($p2, 'data-start="26"'), '  la página 2 trae sus filas, empieza en el n.º 26 y ofrece volver al principio');
     T::eq(Prospects::gradeFacets(Prospects::filters(['tab' => 'all']), $now)['A'], (int) Db::value("SELECT COUNT(*) FROM prospects_fmcsa WHERE grade = 'A'"), '  la cuenta de cada letra coincide con la lista');
     $cfg = $panel->get('/config?tab=prospectos')['body'];
     T::ok(str_contains($cfg, 'Calificación de prospectos') && str_contains($cfg, 'action="/config/prospects/grade"') && str_contains($cfg, 'veces el promedio'), 'Configuración: tarjeta de la calificación con lo aprendido');

@@ -196,7 +196,8 @@ $drop = static fn(string $k): string => '/prospectos' . Ui::qs(array_diff_key($q
 </section>
 <?php else: ?>
 <div class="pr-head" aria-hidden="true"><span>Calificación y estado</span><span>Transportista</span><span>Ubicación y hora local</span><span>Flota</span><span>Autoridad</span><span>Intentos</span></div>
-<ol class="plist" aria-label="Prospectos">
+<?php if ($list['page'] > 1): ?><p class="muted">Desde el n.º <?= $e(Fmt::num(($list['page'] - 1) * $per + 1)) ?> de la lista. <a class="link" href="<?= $e('/prospectos' . Ui::qs(array_diff_key($qsBase, ['page' => 1]))) ?>">Ver desde el principio</a></p><?php endif; ?>
+<ol class="plist" aria-label="Prospectos" data-plist>
 <?php foreach ($rows as $r):
     require __DIR__ . '/_prospect_vars.php';
     ?>
@@ -216,8 +217,9 @@ $drop = static fn(string $k): string => '/prospectos' . Ui::qs(array_diff_key($q
   </li>
 <?php endforeach; ?>
 </ol>
-<footer class="plist__f">
-  <p class="muted">Mostrando <?= $e(Fmt::num(($list['page'] - 1) * $per + 1)) ?> a <?= $e(Fmt::num(($list['page'] - 1) * $per + count($rows))) ?> de <?= $e(Fmt::num($list['total'])) ?></p>
+<?php /* Fase BH (Carlos: «scroll infinito en vez de la paginación»): con JS, prospectos.js oculta la paginación y trae la página siguiente al acercarse al final (data-next); sin JS, paginación normal. */ ?>
+<footer class="plist__f" data-plist-f data-start="<?= $e(($list['page'] - 1) * $per + 1) ?>" data-total="<?= $e($list['total']) ?>"<?= $list['page'] < $list['pages'] ? ' data-next="' . $e('/prospectos' . Ui::qs(array_merge($qsBase, ['page' => $list['page'] + 1]))) . '"' : '' ?>>
+  <p class="muted" data-plist-count>Mostrando <?= $e(Fmt::num(($list['page'] - 1) * $per + 1)) ?> a <?= $e(Fmt::num(($list['page'] - 1) * $per + count($rows))) ?> de <?= $e(Fmt::num($list['total'])) ?></p>
   <?= Ui::pager('/prospectos', $qsBase, 'page', $list['page'], $list['pages']) ?>
 </footer>
 <?php endif; ?>
