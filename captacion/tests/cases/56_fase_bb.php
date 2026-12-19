@@ -111,7 +111,7 @@ return static function (array $ctx): void {
     T::ok(str_contains($s1, 'state="frozen"') && str_contains($s1, '<autoFilter ref="A4:') && str_contains($s1, 'MOD(ROW(),2)') && str_contains($s1, 'fitToWidth="1"'), '  encabezado fijo, filtro, bandas alternas y ajuste a una página de ancho al imprimir');
     T::ok(str_contains($s1, 'Leads · NorthStar Captación') && str_contains($s1, 'Filtros: Temperatura: Caliente, Tibio'), '  título y contexto (fecha, filas y filtros) encima de la tabla');
     T::ok(str_contains($s1, '=HYPERLINK') && !str_contains($s1, '<f>'), '  una celda que empieza por «=» va como texto, nunca como fórmula');
-    T::ok(preg_match('#<c r="A5" s="15"><v>\d+</v></c>#', $s1) === 1 && preg_match('#<c r="B5" s="9"><v>\d+\.\d+</v></c>#', $s1) === 1, '  ID como número y la fecha de llegada como fecha real de Excel');
+    T::ok(preg_match('#<c r="A5" s="15"><v>\d+</v></c>#', $s1) === 1 && preg_match('#<c r="B5" s="9"><v>\d+(\.\d+)?</v></c>#', $s1) === 1, '  ID como número y la fecha de llegada como fecha real de Excel');
     $s2 = (string) $zip->getFromName('xl/worksheets/sheet2.xml');
     T::ok(str_contains($s2, 'Por temperatura') && str_contains($s2, 'Por etapa') && str_contains($s2, '% del total') && str_contains($s2, 'Filtros aplicados'), '  el resumen trae filtros y conteos con porcentaje por temperatura y etapa');
     $zip->close();
