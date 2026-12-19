@@ -200,6 +200,7 @@ return static function (array $ctx): void {
     Db::pdo()->exec('SET FOREIGN_KEY_CHECKS = 1');
     Db::pdo()->exec("DELETE FROM settings WHERE `key` LIKE 'prospects.%' OR `key` LIKE 'cron.%'");
     Settings::clear();
+    Settings::set('prospects.config', ['src_pending' => false, 'src_reinstated' => false, 'src_inspection' => false] + ProspectConfig::DEFAULTS);   // fase BG: aquí solo las concesiones (las otras fuentes: 61)
     $mockLog = "$work/socrata-mock.log";
     @unlink($mockLog);
     $port = Infra::phpServer('socrata-mock', $ctx['root'] . '/tests/lib', ['SOCRATA_MOCK_LOG' => $mockLog], $ctx['root'] . '/tests/lib/socrata_mock.php');
@@ -240,6 +241,7 @@ return static function (array $ctx): void {
     // El caso de error usa un puerto cerrado (conexion rechazada)
     Db::pdo()->exec("DELETE FROM settings WHERE `key` LIKE 'prospects.%'");
     Settings::clear();
+    Settings::set('prospects.config', ['src_pending' => false, 'src_reinstated' => false, 'src_inspection' => false] + ProspectConfig::DEFAULTS);
     $deadEnv = "$work/cron-prospects-dead.env";
     file_put_contents($deadEnv, implode("\n", array_map(static fn($k, $x) => "$k=$x", array_keys($vars), array_merge($vars, ['SOCRATA_API_BASE' => 'http://127.0.0.1:1']))) . "\n");
     $r = Infra::cli([$ctx['root'] . '/cron/fmcsa_daily.php', '--now=2026-11-11T09:00'], ['CAPTACION_ENV_FILE' => $deadEnv, 'NO_PROXY' => '127.0.0.1']);

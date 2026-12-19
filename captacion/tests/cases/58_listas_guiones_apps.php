@@ -219,8 +219,15 @@ return static function (array $ctx): void {
     T::ok(!str_contains($lp2->get('/prospectos?l=' . $lid)['body'], 'Mis grandes'), '  otro agente no abre esa lista');
     T::ok($a->post('/prospectos/listas/' . $lid, ['_csrf' => $a->csrf])['status'] === 303 && Db::value('SELECT deleted_at FROM prospect_lists WHERE id = ?', [$lid]) !== null, '  y la borra su dueño');
     Settings::set('dialer', ['provider' => 'dialpad', 'link' => 'tel', 'template' => '', 'token' => str_repeat('ab', 24)]);
+    // El botón de llamar solo sale en horario del prospecto: se le pone un estado donde ahora sea de día (la prueba corre a cualquier hora)
+    $open = Prospects::callableStates(time());   // el panel corre en otro proceso, con la hora real
+    $stP6 = Db::value('SELECT state FROM prospects_fmcsa WHERE id = ?', [$P6]);
+    if ($open) {
+        Db::run('UPDATE prospects_fmcsa SET state = ? WHERE id = ?', [$open[0], $P6]);
+    }
     $lp = $a->get('/prospectos?tab=to_call')['body'];
-    T::ok(str_contains($lp, 'Llamar con Dialpad') && str_contains($lp, 'action="/prospectos/' . $P6 . '/dial"') && !preg_match('/tel:\+1469558/', $lp), 'con una app conectada: «Llamar con Dialpad» sin ningún tel: en la página del agente');
+    T::ok(($open === [] || (str_contains($lp, 'Llamar con Dialpad') && str_contains($lp, 'action="/prospectos/' . $P6 . '/dial"'))) && !preg_match('/tel:\+1469558/', $lp), 'con una app conectada: «Llamar con Dialpad» sin ningún tel: en la página del agente');
+    Db::run('UPDATE prospects_fmcsa SET state = ? WHERE id = ?', [$stP6, $P6]);
     $dr = Infra::http('POST', $panel->base . '/prospectos/' . $P6 . '/dial', ['form' => ['_csrf' => $a->csrf, 'back' => '/prospectos'], 'jar' => $a->jar, 'headers' => ['X-Requested-With: fetch']]);
     $dj = json_decode($dr['body'], true) ?: [];
     if (UsTimeZones::check('TX', time())['allowed']) {

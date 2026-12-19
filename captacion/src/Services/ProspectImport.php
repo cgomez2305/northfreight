@@ -230,10 +230,21 @@ final class ProspectImport
             }
             $byDot[$dot] = ['usdot' => $dot, 'docket' => substr(preg_replace('/[^A-Za-z0-9]/', '', (string) ($r['docket_number'] ?? '')) ?? '', 0, 20), 'date' => $d];
         }
+        return self::ingest($byDot, $client, $cfg, $today, $c);
+    }
+
+    /**
+     * Evalua e inserta candidatos ya leidos de FMCSA (fase BG: tambien lo usan las otras fuentes, ProspectSignals).
+     * @param array<string,array{usdot:string,docket:string,date:string,signal?:?string}> $byDot  date = concesion AAAAMMDD o '' si no la tiene; signal = fecha de la señal AAAAMMDD
+     * @param string $source 'socrata' (concesiones) o una fuente de ProspectSignals; $cap tope diario propio de esa fuente (null = el tope general, contando todo lo listado hoy)
+     * @return bool true si se alcanzo el tope diario
+     */
+    public static function ingest(array $byDot, SocrataClient $client, array $cfg, string $today, array &$c, string $source = 'socrata', ?int $cap = null): bool
+    {
         if (!$byDot) {
             return false;
         }
-        $dots = array_keys($byDot);
+        $dots = array_map('strval', array_keys($byDot));
         $in = implode(',', array_fill(0, count($dots), '?'));
         $known = array_flip(array_column(Db::all("SELECT usdot FROM prospects_fmcsa WHERE usdot IN ($in)", $dots), 'usdot'));
         $isLead = array_flip(array_column(Db::all("SELECT usdot FROM leads WHERE deleted_at IS NULL AND usdot IN ($in)", $dots), 'usdot'));
@@ -272,9 +283,11 @@ final class ProspectImport
             $dncPhone += Suppression::erasedPhones($phones);   // fase AM: telefonos borrados a peticion del titular (solo hash): nunca se vuelven a listar para llamar
             $prospPhone = array_flip(array_column(Db::all("SELECT phone FROM prospects_fmcsa WHERE phone IN ($pin)", $phones), 'phone'));
         }
-        $listedToday = (int) Db::value('SELECT COUNT(*) FROM prospects_fmcsa WHERE listed_on = ?', [$today]);
+        $listedToday = $cap === null ? (int) Db::value('SELECT COUNT(*) FROM prospects_fmcsa WHERE listed_on = ?', [$today])
+            : (int) Db::value('SELECT COUNT(*) FROM prospects_fmcsa WHERE listed_on = ? AND source = ?', [$today, $source]);
+        $limit = $cap ?? (int) $cfg['daily_cap'];
         foreach ($fresh as $dot => $g) {
-            if ($listedToday >= (int) $cfg['daily_cap']) {
+            if ($listedToday >= $limit) {
                 $c['cap']++;
                 return true;
             }
@@ -285,7 +298,7 @@ final class ProspectImport
                 $c[$reason]++;
                 continue;
             }
-            $row = self::buildRow($g, $cr, $phone, $today);
+            $row = self::buildRow($g, $cr, $phone, $today, $source);
             try {
                 $newId = (int) Db::insert('prospects_fmcsa', $row);
             } catch (\PDOException $e) {
@@ -360,8 +373,9 @@ final class ProspectImport
         return $out;
     }
 
-    public static function buildRow(array $g, array $cr, ?string $phone, string $today): array
+    public static function buildRow(array $g, array $cr, ?string $phone, string $today, string $source = 'socrata'): array
     {
+        $ymd = static fn(?string $d): ?string => is_string($d) && preg_match('/^\d{8}$/', $d) === 1 ? substr($d, 0, 4) . '-' . substr($d, 4, 2) . '-' . substr($d, 6, 2) : null;
         $clean = static fn(mixed $v, int $max): ?string => ($s = mb_substr(trim((string) preg_replace('/\s+/u', ' ', mb_scrub((string) $v))), 0, $max)) !== '' ? $s : null;
         $email = strtolower(trim((string) ($cr['email_address'] ?? '')));
         $email = $email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) !== false && strlen($email) <= 190 ? $email : null;
@@ -369,20 +383,19 @@ final class ProspectImport
         $drivers = isset($cr['total_drivers']) && is_numeric($cr['total_drivers']) ? max(0, min(65535, (int) $cr['total_drivers'])) : null;
         $cargo = self::cargoFlags($cr);
         $city = $clean($cr['phy_city'] ?? '', 80);
-        $date = $g['date'];
-        $granted = substr($date, 0, 4) . '-' . substr($date, 4, 2) . '-' . substr($date, 6, 2);
+        $granted = $ymd((string) ($g['date'] ?? ''));   // fase BG: una solicitud en trámite no tiene fecha de concesión
         $score = ($phone !== null ? 2 : 0) + ($email !== null ? 1 : 0) + ($city !== null ? 1 : 0) + 1 + ($units !== null && $units > 0 ? 1 : 0) + ($cargo ? 1 : 0) + ($g['docket'] !== '' ? 1 : 0);
         $added = (string) ($cr['add_date'] ?? '');
         return [
             'usdot' => $g['usdot'], 'mc_number' => $g['docket'] !== '' ? $g['docket'] : null, 'legal_name' => $clean($cr['legal_name'] ?? '', 190), 'dba' => $clean($cr['dba_name'] ?? '', 190),
-            'phone' => $phone, 'email' => $email, 'state' => strtoupper(trim((string) $cr['phy_state'])), 'city' => $city, 'authority_granted_at' => $granted,
+            'phone' => $phone, 'email' => $email, 'state' => strtoupper(trim((string) $cr['phy_state'])), 'city' => $city, 'authority_granted_at' => $granted, 'signal_at' => $ymd($g['signal'] ?? null),
             'fleet_size' => $units, 'drivers' => $drivers, 'cargo' => $cargo ?: null, 'completeness' => $score,
             'fmcsa_data' => array_filter([
                 'census_status' => $clean($cr['status_code'] ?? '', 2), 'census_added_at' => preg_match('/^\d{8}$/', $added) === 1 ? substr($added, 0, 4) . '-' . substr($added, 4, 2) . '-' . substr($added, 6, 2) : null,
                 'carrier_operation' => $clean($cr['carrier_operation'] ?? '', 2), 'classdef' => $clean($cr['classdef'] ?? '', 120), 'hazmat' => $clean($cr['hm_ind'] ?? '', 2),
                 'truck_units' => isset($cr['truck_units']) && is_numeric($cr['truck_units']) ? (int) $cr['truck_units'] : null, 'grants_dataset' => self::GRANTS_DATASET, 'census_dataset' => self::CENSUS_DATASET,
             ], static fn($v) => $v !== null),
-            'source' => 'socrata', 'status' => 'to_call', 'attempts' => 0, 'listed_on' => $today, 'created_at' => Clock::now(), 'updated_at' => Clock::now(),
+            'source' => $source, 'status' => 'to_call', 'attempts' => 0, 'listed_on' => $today, 'created_at' => Clock::now(), 'updated_at' => Clock::now(),
         ];
     }
 }

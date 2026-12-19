@@ -111,7 +111,8 @@ ob_start();
           <?php endif; ?>
           <dl class="pc__d">
             <?php if ($r['dba'] && $r['dba'] !== $r['legal_name']): ?><div><dt>Nombre comercial</dt><dd><?= $e(Fmt::company((string) $r['dba'])) ?></dd></div><?php endif; ?>
-            <div><dt>Autoridad concedida</dt><dd><?= $r['authority_granted_at'] ? $e(Fmt::et($r['authority_granted_at'] . ' 12:00:00')->format('j M Y')) : 'Sin fecha' ?></dd></div>
+            <?php $sig = Prospects::signalInfo($r, $now ?? \Captacion\Clock::time()); if ($sig !== null): ?><div><dt>Por qué está en la lista</dt><dd><?= $e($sig['long']) ?><?php if ($sig['note'] !== null): ?> <b><?= $e($sig['note']) ?></b><?php endif; ?></dd></div><?php endif; ?>
+            <div><dt>Autoridad concedida</dt><dd><?= $r['authority_granted_at'] ? $e(Fmt::dayLabel(Fmt::et($r['authority_granted_at'] . ' 12:00:00')) . ' ' . substr((string) $r['authority_granted_at'], 0, 4)) : (($r['source'] ?? '') === 'fmcsa_pending' ? 'En trámite' : 'Sin fecha') ?></dd></div>
             <div><dt>Conductores</dt><dd><?= $r['drivers'] !== null && (int) $r['drivers'] > 0 && (int) $r['drivers'] < 500 ? $e($r['drivers']) : '—' ?></dd></div>
             <div><dt>Carga declarada</dt><dd><?= $cats ? $e(implode(' · ', array_map(static fn($c) => ProspectConfig::CARGO[$c][0], array_slice($cats, 0, 3)))) : '—' ?></dd></div>
             <?php if (($r['source'] ?? 'socrata') !== 'socrata'): ?><div><dt>Origen</dt><dd><?= $e(Prospects::SOURCES[$r['source']] ?? $r['source']) ?></dd></div><?php endif; ?>

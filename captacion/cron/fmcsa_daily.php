@@ -1,6 +1,7 @@
 <?php
 /**
- * Prospectos FMCSA (A10, doc §7): autoridades nuevas de la API publica de data.transportation.gov. Hostinger -> Cron Jobs, CADA HORA (minuto 20):
+ * Prospectos FMCSA (A10, doc §7): autoridades nuevas de la API publica de data.transportation.gov y, desde la fase BG, solicitudes en tramite, autoridades
+ * reactivadas e inspecciones en carretera (ProspectSignals). Hostinger -> Cron Jobs, CADA HORA (minuto 20):
  *   20 * * * * /opt/alt/php83/usr/bin/php /home/u480515229/domains/northstarfreightsolutions.us/public_html/captacion/cron/fmcsa_daily.php >/dev/null 2>&1
  *
  * Decide por la hora de Nueva York (con cambio de hora incluido): corre UNA vez al dia desde las 6:00 a. m. ET; si ese dia no corrio, la siguiente hora la recupera.
@@ -42,10 +43,13 @@ try {
     \Captacion\Services\Prospects::relist($now ?? Clock::time());   // fase AT: «No interesado» de hace N meses vuelve a la lista (si está encendido)
     $r = ProspectImport::tick($now, ['force' => $force]);
     $run = $r['run'] ?? null;
+    // Fase BG: otras fuentes (solicitudes en trámite, autoridades reactivadas, inspecciones en carretera), cada una con su tope y su cursor
+    $sig = \Captacion\Services\ProspectSignals::tick($now, ['force' => $force]);
+    $sigOut = array_map(static fn(array $x): array => ['status' => $x['status'], 'new' => $x['run']['counters']['new'] ?? 0, 'finished' => !empty($x['run']['finished']), 'error' => $x['run']['error'] ?? null], $sig);
     Settings::set('cron.prospects', ['at' => Clock::now(), 'status' => $r['status'], 'day' => $run['day'] ?? null, 'finished' => !empty($run['finished'])]);
-    fwrite(STDOUT, json_encode(['status' => $r['status'], 'day' => $run['day'] ?? null, 'finished' => !empty($run['finished']), 'pages' => $run['pages'] ?? 0, 'counters' => $run['counters'] ?? null, 'error' => $run['error'] ?? null], JSON_UNESCAPED_UNICODE) . "\n");
+    fwrite(STDOUT, json_encode(['status' => $r['status'], 'day' => $run['day'] ?? null, 'finished' => !empty($run['finished']), 'pages' => $run['pages'] ?? 0, 'counters' => $run['counters'] ?? null, 'error' => $run['error'] ?? null, 'signals' => $sigOut], JSON_UNESCAPED_UNICODE) . "\n");
     flock($lock, LOCK_UN);
-    exit($r['status'] === 'error' ? 1 : 0);
+    exit($r['status'] === 'error' || in_array('error', array_column($sigOut, 'status'), true) ? 1 : 0);
 } catch (Throwable $t) {
     Storage::error('fmcsa_daily failed', get_class($t) . ': ' . $t->getMessage());
     fwrite(STDERR, 'fmcsa_daily: ' . Storage::redact($t->getMessage()) . "\n");

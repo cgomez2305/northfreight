@@ -8,8 +8,8 @@ use Captacion\Services\UsTimeZones;
 
 /** Variables: $f, $per, $list, $counts, $callable, $history, $mailed, $autoMails, $now, $summary, $cfg, $run, $cron, $totalAll, $back, $stats, $script, $agent, $csrf */
 $rows = $list['rows'];
-$nFilters = (int) ($f['q'] !== '') + (int) ($f['us'] !== '') + (int) ($f['fl'] !== '') + (int) ($f['ag'] > 0) + (int) ($f['ph'] !== '') + (int) (($f['ow'] ?? '') !== '') + (int) (($f['mu'] ?? 0) > 0) + (int) (($f['xu'] ?? 0) > 0);
-$qsBase = array_filter(['l' => isset($activeList['id']) ? (int) $activeList['id'] : null, 'tab' => $f['tab'] !== 'today' ? $f['tab'] : null, 'q' => $f['q'] ?: null, 'us' => $f['us'] ?: null, 'fl' => $f['fl'] ?: null, 'ag' => $f['ag'] ?: null, 'ph' => $f['ph'] ?: null, 'now' => $f['now'] ?: null, 'ow' => ($f['ow'] ?? '') ?: null, 'mu' => ($f['mu'] ?? 0) ?: null, 'xu' => ($f['xu'] ?? 0) ?: null, 'per' => $per !== 25 ? $per : null], static fn($v) => $v !== null);
+$nFilters = (int) ($f['q'] !== '') + (int) ($f['us'] !== '') + (int) ($f['fl'] !== '') + (int) (($f['or'] ?? '') !== '') + (int) ($f['ag'] > 0) + (int) ($f['ph'] !== '') + (int) (($f['ow'] ?? '') !== '') + (int) (($f['mu'] ?? 0) > 0) + (int) (($f['xu'] ?? 0) > 0);
+$qsBase = array_filter(['l' => isset($activeList['id']) ? (int) $activeList['id'] : null, 'tab' => $f['tab'] !== 'today' ? $f['tab'] : null, 'q' => $f['q'] ?: null, 'us' => $f['us'] ?: null, 'fl' => $f['fl'] ?: null, 'or' => ($f['or'] ?? '') ?: null, 'ag' => $f['ag'] ?: null, 'ph' => $f['ph'] ?: null, 'now' => $f['now'] ?: null, 'ow' => ($f['ow'] ?? '') ?: null, 'mu' => ($f['mu'] ?? 0) ?: null, 'xu' => ($f['xu'] ?? 0) ?: null, 'per' => $per !== 25 ? $per : null], static fn($v) => $v !== null);
 $tabHref = static fn(string $tab): string => '/prospectos' . Ui::qs(array_merge(array_diff_key($qsBase, ['tab' => 1]), $tab !== 'today' ? ['tab' => $tab] : []));
 // «Quitar filtros» (fase AT, corrección): solo conserva la pestaña, «Por página» y «Solo llamables ahora». Antes usaba $tabHref, que conserva los filtros (es para cambiar de pestaña) y no quitaba nada.
 $clearHref = '/prospectos' . Ui::qs(array_filter(['tab' => $f['tab'] !== 'today' ? $f['tab'] : null, 'now' => $f['now'] ?: null, 'per' => $per !== 25 ? $per : null], static fn($v) => $v !== null));
@@ -128,13 +128,15 @@ $usSel = $f['us'] !== '' ? explode(',', $f['us']) : [];
 $flSel = $f['fl'] !== '' ? explode(',', $f['fl']) : [];
 if ($usSel) { $chips[] = [(count($usSel) > 1 ? 'Estados: ' . implode(', ', $usSel) : 'Estado: ' . $usSel[0] . ' · ' . (UsStates::NAMES[$usSel[0]] ?? '')), 'us']; }
 if ($flSel) { $chips[] = ['Flota: ' . implode(', ', array_map(static fn(string $k): string => Prospects::FLEETS[$k] ?? $k, $flSel)), 'fl']; }
+$orSel = ($f['or'] ?? '') !== '' ? explode(',', $f['or']) : [];
+if ($orSel) { $chips[] = ['Origen: ' . implode(', ', array_map(static fn(string $k): string => Prospects::SOURCES[$k] ?? $k, $orSel)), 'or']; }
 if ($f['ag'] > 0) { $chips[] = ['Autoridad: ' . (Prospects::AGES[$f['ag']] ?? $f['ag']), 'ag']; }
 if ($f['ph'] === 'mail') { $chips[] = ['Solo con correo', 'ph']; }
 if ($f['q'] !== '') { $chips[] = ['Búsqueda: «' . $f['q'] . '»', 'q']; }
 if (($f['ow'] ?? '') !== '' && !$isAgent) { $chips[] = ['Agente: ' . (($f['ow'] === 'none') ? 'sin asignar' : ($callers[(int) $f['ow']] ?? 'cuenta #' . $f['ow'])), 'ow']; }
 if (($f['mu'] ?? 0) > 0) { $chips[] = ['Unidades: ' . $f['mu'] . ' o más', 'mu']; }
 if (($f['xu'] ?? 0) > 0) { $chips[] = ['Unidades: hasta ' . $f['xu'], 'xu']; }
-$nPanel = (int) ($f['us'] !== '') + (int) ($f['fl'] !== '') + (int) ($f['ag'] > 0) + (int) ($f['ph'] === 'mail') + (int) (($f['ow'] ?? '') !== '') + (int) (($f['mu'] ?? 0) > 0) + (int) (($f['xu'] ?? 0) > 0);
+$nPanel = (int) ($f['us'] !== '') + (int) ($f['fl'] !== '') + (int) (($f['or'] ?? '') !== '') + (int) ($f['ag'] > 0) + (int) ($f['ph'] === 'mail') + (int) (($f['ow'] ?? '') !== '') + (int) (($f['mu'] ?? 0) > 0) + (int) (($f['xu'] ?? 0) > 0);
 $drop = static fn(string $k): string => '/prospectos' . Ui::qs(array_diff_key($qsBase, [$k => 1, 'page' => 1]));
 ?>
 <form class="pbar" id="filters" method="get" action="/prospectos" aria-label="Buscar y filtrar prospectos" data-fclean>
@@ -154,6 +156,7 @@ $drop = static fn(string $k): string => '/prospectos' . Ui::qs(array_diff_key($q
       ?>
       <?= Ui::multi('us', 'Estado (EE. UU.)', $usOpts, $usSel, 'Todos', $usCounts, true) ?>
       <?= Ui::multi('fl', 'Flota', Prospects::FLEETS, $flSel, 'Cualquiera') ?>
+      <?= Ui::multi('or', 'Origen', array_diff_key(Prospects::SOURCES, ['demo' => 1]), $orSel, 'Cualquiera') ?>
       <label class="field"><span>Autoridad</span><select name="ag"><option value="">Cualquier antigüedad</option><?php foreach (Prospects::AGES as $k => $l): ?><option value="<?= $e($k) ?>"<?= $f['ag'] === $k ? ' selected' : '' ?>><?= $e($l) ?></option><?php endforeach; ?></select></label>
       <div class="pf-units"><label class="field"><span>Unidades mínimas</span><input type="number" name="mu" min="1" max="9999" inputmode="numeric" value="<?= ($f['mu'] ?? 0) > 0 ? $e($f['mu']) : '' ?>" placeholder="Ej. 6"></label><label class="field"><span>Unidades máximas</span><input type="number" name="xu" min="1" max="9999" inputmode="numeric" value="<?= ($f['xu'] ?? 0) > 0 ? $e($f['xu']) : '' ?>" placeholder="Sin límite"></label></div>
       <?php if (!$isAgent): ?><label class="check"><input type="checkbox" name="ph" value="mail"<?= $f['ph'] === 'mail' ? ' checked' : '' ?>><span>Solo con correo</span></label><?php endif; ?>
@@ -195,7 +198,7 @@ $drop = static fn(string $k): string => '/prospectos' . Ui::qs(array_diff_key($q
         <span class="pr__who"><b class="pr__n" id="pn-<?= $e($id) ?>"><?= $e($name) ?></b><span class="pr__ids mono">USDOT <?= $e($r['usdot']) ?><?= $r['mc_number'] ? ' · ' . $e($r['mc_number']) : '' ?><?= ($r['lang'] ?? '') === 'es' ? ' · <abbr title="Prefiere hablar en español">ES</abbr>' : '' ?></span><?php if ($replied): ?><span class="pr__rep"><?= Ui::icon('mail') ?>Respondió al correo <?= $e(Fmt::ago((string) $r['email_replied_at'])) ?></span><?php endif; ?><?php if (!$isAgent && !empty($r['assigned_to'])): ?><small class="muted"><?= Ui::icon('user') ?> <?= $e($callers[(int) $r['assigned_to']] ?? 'Agente inactivo') ?></small><?php endif; ?></span>
         <span class="pr__loc"><?= $e($loc) ?><small class="pr__tz<?= $callNow ? ' is-ok' : '' ?>"><?php if (!$tz['known']): ?>Sin hora local<?php elseif ($tz['allowed']): ?><i class="dot is-ok"></i><?= $e($tz['local_hm']) ?> <?= $e($tz['zone_label']) ?> · en horario<?php else: ?><?= $e($tz['local_hm']) ?> <?= $e($tz['zone_label']) ?><?= $tz['opens_in'] ? ' · abre en ' . $e(Fmt::dur((int) $tz['opens_in'])) : ' · fuera de horario' ?><?php endif; ?></small></span>
         <span class="pr__fl"><span class="pr__k">Flota </span><?= $r['fleet_size'] !== null ? $e($r['fleet_size']) . ($r['fleet_size'] == 1 ? ' unidad' : ' unidades') : '—' ?></span>
-        <span class="pr__age"><span class="pr__k">Autoridad </span><?= $e($ageLabel($r['authority_granted_at'])) ?></span>
+        <span class="pr__age"><span class="pr__k">Autoridad </span><?= $e(($r['source'] ?? '') === 'fmcsa_pending' && $r['authority_granted_at'] === null ? 'En trámite' : $ageLabel($r['authority_granted_at'])) ?></span>
         <span class="pr__att"><?= $dnc ? 'No llamar' : ($conv ? ($isAgent ? 'Pasó a lead' : 'Lead #' . $e($r['converted_lead_id'])) : ((int) $r['attempts'] > 0 ? $e($r['attempts']) . ' de ' . Prospects::maxAttempts() : ($r['last_call_at'] !== null ? 'Llamado ' . $e(Fmt::ago((string) $r['last_call_at'])) : 'Sin llamar'))) ?><?php if ($nextLabel !== null): ?><small>Próximo: <?= $e($nextLabel) ?></small><?php endif; ?></span>
         <span class="pr__chev" aria-hidden="true"><?= Ui::icon('chevron-down') ?></span>
       </summary>

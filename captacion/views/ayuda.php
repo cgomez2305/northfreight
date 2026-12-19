@@ -88,8 +88,8 @@ $who = $isCaller ? 'a tu supervisor' : ($isAdmin ? 'al equipo de desarrollo (Cli
         <li><b><?= $isCaller ? 'Mis llamadas' : 'Prospectos' ?></b> muestra <?= $isCaller ? 'solo los transportistas que te asignaron' : 'todos los transportistas' ?>, ordenados por prioridad: primero los que se pueden llamar ya.</li>
         <li>Las pestañas separan el trabajo: <b>Lista de hoy</b> (lo que toca hoy), <b>Por llamar</b>, <b>Sin respuesta</b>, <b>Conversó</b>, <b>Interesado</b>, <b>No interesado</b> y <b>No llamar más</b>.</li>
         <li><b>Solo llamables ahora</b> deja solo a quienes están en su horario (8 a. m. a 9 p. m. de su hora local) y tienen teléfono.</li>
-        <li><b>Filtros</b>: estado (varios a la vez), tamaño de flota, <b>unidades mínimas y máximas</b> (por ejemplo, mínimo 6 para «más de 5 unidades») y antigüedad de la autoridad.</li>
-        <li>Abre una fila para ver el detalle: ubicación y hora local, flota, autoridad, intentos, historial y el guion.</li>
+        <li><b>Filtros</b>: estado (varios a la vez), tamaño de flota, <b>unidades mínimas y máximas</b> (por ejemplo, mínimo 6 para «más de 5 unidades»), antigüedad de la autoridad y <b>origen</b> (autoridades nuevas, solicitudes en trámite, autoridades reactivadas o inspecciones en carretera).</li>
+        <li>Abre una fila para ver el detalle: ubicación y hora local, flota, autoridad, intentos, historial, el guion y <b>por qué está en la lista</b>. Si vino de una inspección en carretera, no la menciones en la llamada.</li>
         <?php if ($isCaller): ?><li>Por protección, el teléfono se ve en parte (<code>+1 (469) •••-••34</code>) y no ves correos ni puedes buscar por teléfono.</li><?php endif; ?>
       </ul>
     </section>
@@ -177,7 +177,7 @@ $who = $isCaller ? 'a tu supervisor' : ($isAdmin ? 'al equipo de desarrollo (Cli
         <li><b>Supervisores y lectores</b>: Configuración &gt; Usuarios &gt; Invitar a una persona (eliges el tipo de cuenta).</li>
         <li><b>Protección de los datos frente a los agentes</b> (Configuración &gt; Usuarios): teléfono enmascarado, topes de números por hora y día y horario de acceso.</li>
         <li><b>Cómo llaman</b>: Vonage en Configuración &gt; Integraciones, o la app de llamadas del equipo (RingCentral, Aircall, Dialpad, JustCall, OpenPhone u otra) en Configuración &gt; Prospectos &gt; Apps de llamadas.</li>
-        <li><b>Búsqueda diaria de autoridades nuevas</b>, guion general, meta diaria y correos automáticos: Configuración &gt; Prospectos.</li>
+        <li><b>Búsqueda diaria de autoridades nuevas</b> y <b>otras fuentes de FMCSA</b> (solicitudes en trámite, reactivadas, inspecciones: cada una con su tope diario), guion general, meta diaria y correos automáticos: Configuración &gt; Prospectos.</li>
         <li><b>Correos en lote</b> a prospectos: pestaña de Prospectos. <b>Actividad</b> registra todo lo que hace cada cuenta.</li>
       </ul>
       <p class="muted">Los cambios de Configuración piden confirmar tu identidad, igual que en Equipo. Detalle técnico de cada función en <code>captacion/README.md</code>.</p>

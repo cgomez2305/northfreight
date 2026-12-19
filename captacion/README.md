@@ -1559,3 +1559,37 @@ Carlos: «¿no hiciste un onboarding cuando alguien nuevo ingrese al panel? Hast
 - Probado en la demo con supervisor y administrador a 1440 px y agente a 390 px; axe sin violaciones.
 - Revisión con capturas del supervisor (1440 px claro y oscuro, 390 px): la tarjeta del recorrido tenía un ancho distinto en cada paso (ahora `width:100%` con tope de 760 px), «Modo llamada» y «Mis llamadas» partían en dos líneas en la barra inferior del móvil (ahora «Llamar» y «Mi lista») y el botón «Ocultar» de los avisos de inicio quedaba más bajo que el texto.
 - Revisión con capturas del agente: su barra inferior del móvil tiene 3 accesos y quedaban amontonados a la izquierda (la rejilla era de 5 columnas fijas); ahora la barra reparte el ancho entre los accesos que haya (`grid-auto-flow: column`).
+
+## 43. Más fuentes de prospectos de FMCSA (fase BG, 2026-12-19)
+
+Carlos: «necesitamos más lugares que nos proporcionen información fresca para llamar». Hasta ahora la búsqueda diaria solo traía autoridades recién concedidas (~5.300 al mes, con un tope de 40 al día). Se añadieron tres fuentes más, todas de los datos abiertos oficiales de FMCSA en data.transportation.gov (actualizados a diario), probadas contra la API real el 2026-12-19:
+
+| Fuente (`source`) | Dataset | Qué es | Volumen (30 días) | Tope por defecto |
+|---|---|---|---|---|
+| Solicitudes en trámite (`fmcsa_pending`) | AuthHist `yu5v-wbh6`, `op_auth_status = Pending` | Carriers que pidieron su autoridad y aún no la tienen: se les llama antes que quien espera la concesión | ~9.000 | 30 al día |
+| Autoridades reactivadas (`fmcsa_reinstated`) | AuthHist, `Active` con razón «Reinstated» o «Reinstated - insurance coverage restored» | Carriers que vuelven a operar tras una suspensión | ~3.200 | 20 al día |
+| Inspecciones en carretera (`fmcsa_inspection`) | Vehicle Inspection File `fx4q-ay7w` (unos 2 días de retraso) | Carriers con autoridad de carga activa de 24 meses o menos que acaban de pasar una inspección: están rodando | ~24.000 a la semana | 30 al día |
+
+**Cómo funciona** (`src/Services/ProspectSignals.php`):
+- Corre desde el mismo cron que las concesiones (`cron/fmcsa_daily.php`, cada hora en el minuto :20; una corrida al día desde las 6:00 a. m. ET), justo después de ellas, con su propio cursor y su propio tope diario por fuente. No hay cron nuevo.
+- Ventana: la primera vez 14 días (en trámite), 30 (reactivadas) y 7 (inspecciones); después, desde la última corrida completa menos 7 días (el censo de una solicitud nueva llega días después).
+- Por cada página se consulta el historial de autoridad de esos USDOT para comprobar el estado actual: una solicitud que ya fue concedida no entra como «en trámite» (`not_pending`), una reactivada que volvió a suspenderse no entra (`no_authority`), y una inspección solo cuenta con autoridad activa de 24 meses o menos (`old_authority`, `no_authority`). Lo ya conocido no gasta consultas.
+- Después pasan por `ProspectImport::ingest`, el mismo embudo que las concesiones: censo, filtros de flota, estados, carga y teléfono, «No llamar más», borrados a petición, ya es lead y teléfono repetido. El correo de presentación (si está encendido) sale igual.
+- Se EXCLUYEN las reactivaciones administrativas de FMCSA («Reinstated - legacy common/contract authority consolidation corrected (MOTUS Issue #220)» y «… reversed (MOTUS Issue #295-1)»: ~1.700 al mes que no son carriers volviendo a rodar).
+- Una solicitud en trámite puede ser de una empresa con USDOT antiguo que pide una autoridad nueva (en la prueba real salieron empresas de 2002 a 2011): los filtros de flota la sacan si es grande.
+
+**En el panel:**
+- Columna nueva `prospects_fmcsa.signal_at` (migración `025_fuentes_prospectos.sql`): la fecha de la señal (solicitud, reactivación o inspección).
+- Prioridad: una señal de 14 días o menos suma 15 y de 30 días, 8 (`Prospects::prioritySql`); el motivo se ve en la fila («Solicitó su autoridad ayer», «Reactivó su autoridad hace 3 días», «Rodando: inspección hace 2 días»).
+- Ficha: «Por qué está en la lista» con la fecha; en las inspecciones, en negrita, «No menciones la inspección en la llamada». Una solicitud en trámite dice «En trámite» donde iría la antigüedad de la autoridad.
+- Filtro «Origen» en Prospectos (también en las listas guardadas, la exportación y el Modo llamada de una lista): permite llamar solo una fuente.
+- Configuración > Prospectos > «Otras fuentes de FMCSA»: interruptor y tope diario de cada una, y el resultado de su última corrida. Vienen encendidas. Cambiar los filtros generales o «Revisar toda la ventana otra vez» reinicia también su ventana.
+- Reportes por origen las muestra con su nombre (`Prospects::SOURCES`).
+- Corregido de paso: las fechas de la ficha del prospecto y de Vacantes salían con el mes en inglés («16 Dec 2026»); ahora en español.
+
+**Pruebas:** `61_fuentes_prospectos` (32 casos, FMCSA simulado con el formato real): consultas, estado actual, filtros de siempre, duplicados, una vez al día, espera a las 6:00, tope por fuente, apagado, prioridad, motivos, filtro por origen y panel. `23` desactiva las nuevas fuentes en su sección del cron (ahí se prueban solo las concesiones). Prueba real contra la API en la demo local: 8 por fuente en 8,5 s, todas con teléfono.
+
+**Despliegue:** aplicar la migración 025 (`php captacion/bin/migrate.php`). No hay variables ni crons nuevos. Con `SOCRATA_APP_TOKEN` el límite de la API es mayor; sin él alcanza para una corrida diaria.
+
+**Riesgos y pendientes:** las mismas reglas de las llamadas en frío (`docs/prospeccion-en-frio.md`): son teléfonos de empresa publicados por FMCSA, llamadas manuales, nada de marcadores. Sin probar todavía con volumen real en producción (el primer día dirá cuántas entran tras los filtros).
+- Corregido de paso: la prueba `58` fallaba de noche (hora del este) porque el botón «Llamar con la app» solo sale en horario del prospecto y su estado de prueba (Texas) ya estaba fuera de horario; ahora la prueba le pone un estado donde sea de día al correr.

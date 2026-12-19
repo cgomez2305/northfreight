@@ -13,6 +13,8 @@
  *   max_attempts     fase AW: intentos sin respuesta antes de cerrar (3 a 6)
  *   retry_spacing    fase AW: espaciado de los reintentos (clave de Prospects::SPACING)
  *   auto_convert     fase AU: al marcar «Interesado» el prospecto se convierte en lead en el mismo clic (por defecto sí)
+ *   src_pending, src_reinstated, src_inspection   fase BG: otras fuentes diarias (ProspectSignals), encendidas por defecto
+ *   cap_pending, cap_reinstated, cap_inspection   fase BG: tope diario propio de cada una (1 a 500), aparte del tope de las concesiones
  * FMCSA publica la carga que declara el carrier (banderas crgo_*), no el tipo de equipo: dry van, reefer o flatbed no existen como dato.
  */
 
@@ -22,7 +24,8 @@ namespace Captacion\Services;
 
 final class ProspectConfig
 {
-    public const DEFAULTS = ['enabled' => true, 'max_age_months' => 12, 'min_age_months' => 0, 'states' => [], 'max_fleet' => 10, 'require_phone' => true, 'cargo' => [], 'daily_cap' => 40, 'relist_months' => 0, 'daily_goal' => 40, 'auto_convert' => true, 'max_attempts' => 3, 'retry_spacing' => 'next_day'];
+    public const DEFAULTS = ['enabled' => true, 'max_age_months' => 12, 'min_age_months' => 0, 'states' => [], 'max_fleet' => 10, 'require_phone' => true, 'cargo' => [], 'daily_cap' => 40, 'relist_months' => 0, 'daily_goal' => 40, 'auto_convert' => true, 'max_attempts' => 3, 'retry_spacing' => 'next_day',
+        'src_pending' => true, 'src_reinstated' => true, 'src_inspection' => true, 'cap_pending' => 30, 'cap_reinstated' => 20, 'cap_inspection' => 30];
     /** Fase AT: «No interesado» vuelve a «Por llamar» pasados estos meses (0 = nunca). «No llamar más» jamás vuelve. */
     public const RELIST = [0 => 'Nunca', 3 => 'A los 3 meses', 6 => 'A los 6 meses', 12 => 'A los 12 meses'];
 
@@ -62,6 +65,11 @@ final class ProspectConfig
         if (array_key_exists('auto_convert', $in)) {
             $clean['auto_convert'] = filter_var($in['auto_convert'], FILTER_VALIDATE_BOOLEAN);
         }
+        foreach (['src_pending', 'src_reinstated', 'src_inspection'] as $k) {   // fase BG
+            if (array_key_exists($k, $in)) {
+                $clean[$k] = filter_var($in[$k], FILTER_VALIDATE_BOOLEAN);
+            }
+        }
         if (array_key_exists('require_phone', $in)) {
             $clean['require_phone'] = filter_var($in['require_phone'], FILTER_VALIDATE_BOOLEAN);
         }
@@ -85,6 +93,9 @@ final class ProspectConfig
         $int('daily_cap', 1, 500, 'El tope diario');
         $int('daily_goal', 0, 500, 'La meta diaria de llamadas');
         $int('max_attempts', 3, 6, 'Los intentos sin respuesta');
+        $int('cap_pending', 1, 500, 'El tope diario de solicitudes en trámite');
+        $int('cap_reinstated', 1, 500, 'El tope diario de autoridades reactivadas');
+        $int('cap_inspection', 1, 500, 'El tope diario de inspecciones en carretera');
         if (array_key_exists('retry_spacing', $in)) {
             if (is_string($in['retry_spacing']) && isset(Prospects::SPACING[$in['retry_spacing']])) {
                 $clean['retry_spacing'] = $in['retry_spacing'];

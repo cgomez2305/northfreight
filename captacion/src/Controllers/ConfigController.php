@@ -85,6 +85,7 @@ final class ConfigController extends Responder
             'users/callers'       => self::callersSave($user),
             'prospects/save'      => self::prospectsSave($user),
             'prospects/window'    => self::prospectsWindow($user),
+            'prospects/sources'   => self::prospectsSources($user),   // fase BG: otras fuentes de FMCSA
             'prospects/calls'     => self::prospectsCalls($user),   // fase AU
             'prospects/script'    => self::prospectsScript($user),
             'prospects/dialer'    => self::dialerSave($user),   // fase BD: apps de llamadas
@@ -170,7 +171,7 @@ final class ConfigController extends Responder
                 'steps' => N8nBridge::STEP_LABELS, 'profiles' => Catalog::PROFILES, 'urls' => ['meta' => Webhook::url('meta'), 'calcom' => Webhook::url('calcom'), 'twilio' => Webhook::url('twilio'), 'n8n' => Webhook::url('n8n')]],
             'reglas'        => ReglasController::tabVars(),
             'prospectos'    => [
-                'pc' => ProspectConfig::get(), 'pRun' => ProspectImport::state(), 'pComplete' => ProspectImport::completeUntil(), 'pCron' => Settings::get('cron.prospects'),
+                'pc' => ProspectConfig::get(), 'pSignals' => \Captacion\Services\ProspectSignals::state(), 'pRun' => ProspectImport::state(), 'pComplete' => ProspectImport::completeUntil(), 'pCron' => Settings::get('cron.prospects'),
                 'pSocrata' => Integrations::last('socrata'), 'pToken' => (new \Captacion\Services\SocrataClient())->hasToken(), 'pForm' => null,
                 'pScript' => \Captacion\Services\ProspectScript::get(), 'pAuto' => array_map(static fn($k) => \Captacion\Services\ProspectAutoMail::settings($k), array_combine($ak = array_keys(\Captacion\Services\ProspectAutoMail::KINDS), $ak)),
                 'pAutoStats' => array_map(static fn($k) => \Captacion\Services\ProspectAutoMail::stats($now, $k), array_combine($ak, $ak)),
@@ -384,6 +385,7 @@ final class ConfigController extends Responder
         $widened = $changed && array_filter($filters, static fn($k) => $before[$k] !== $after[$k]);
         if ($widened) {
             ProspectImport::resetWindow();   // la proxima corrida vuelve a evaluar toda la ventana con los filtros nuevos
+            \Captacion\Services\ProspectSignals::resetWindow();
         }
         self::flash(true, !$changed ? 'No había cambios que guardar.' : 'Filtros guardados.' . ($widened ? ' La próxima corrida vuelve a revisar toda la ventana con los filtros nuevos.' : ''));
         self::redirect($back);
@@ -427,10 +429,33 @@ final class ConfigController extends Responder
         self::redirect($back);
     }
 
+    /** Fase BG: otras fuentes de FMCSA (solicitudes en trámite, autoridades reactivadas, inspecciones en carretera): interruptor y tope diario de cada una. */
+    private static function prospectsSources(array $user): never
+    {
+        $back = self::guardPost('prospectos', true, '#pz-t');
+        $in = [];
+        foreach (array_keys(\Captacion\Services\ProspectSignals::KINDS) as $k) {
+            $in['src_' . $k] = isset($_POST['src_' . $k]) ? '1' : '0';
+            $in['cap_' . $k] = $_POST['cap_' . $k] ?? '';
+        }
+        $v = ProspectConfig::normalize($in);
+        if ($v['errors']) {
+            self::flash(false, reset($v['errors']));
+            self::redirect($back);
+        }
+        $before = ProspectConfig::get();
+        $after = $v['clean'] + $before;
+        Settings::set('prospects.config', $after);
+        $changed = ActivityLog::settingsChange((int) $user['id'], 'prospects', $before, $after);
+        self::flash(true, $changed ? 'Fuentes guardadas. Se aplican en la próxima búsqueda diaria (6:00 a. m. de Nueva York).' : 'No había cambios que guardar.');
+        self::redirect($back);
+    }
+
     private static function prospectsWindow(array $user): never
     {
         $back = self::guardPost('prospectos');
         ProspectImport::resetWindow();
+        \Captacion\Services\ProspectSignals::resetWindow();
         ActivityLog::record('prospects_window_reset', (int) $user['id'], 'prospects', null, []);
         self::flash(true, 'Listo: la próxima corrida revisará de nuevo toda la ventana de antigüedad (lo que ya está en la lista no se duplica).');
         self::redirect($back);

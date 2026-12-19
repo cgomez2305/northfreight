@@ -151,7 +151,7 @@ final class ProspectosController extends Responder
             parse_str(is_string($_POST['qs'] ?? null) ? mb_substr($_POST['qs'], 0, 500) : '', $q);
             $r = ProspectLists::save($user, is_string($_POST['name'] ?? null) ? $_POST['name'] : '', is_array($q) ? $q : [], ($_POST['shared'] ?? '') === '1');
             self::flash($r['ok'], $r['msg']);
-            self::redirect($r['ok'] ? '/prospectos?l=' . (int) $r['id'] : '/prospectos' . Ui::qs(is_array($q) ? array_intersect_key($q, array_flip(['tab', 'q', 'us', 'fl', 'ag', 'mu', 'xu', 'now', 'ph', 'ow'])) : []));
+            self::redirect($r['ok'] ? '/prospectos?l=' . (int) $r['id'] : '/prospectos' . Ui::qs(is_array($q) ? array_intersect_key($q, array_flip(['tab', 'q', 'us', 'fl', 'or', 'ag', 'mu', 'xu', 'now', 'ph', 'ow'])) : []));
         }
         if (ctype_digit($b)) {
             $r = ProspectLists::delete($user, (int) $b);
@@ -255,7 +255,7 @@ final class ProspectosController extends Responder
     public static function qs(array $f, int $per = 25, int $page = 1, int $list = 0): string
     {
         $q = array_filter(['l' => $list > 0 ? $list : null,
-            'tab' => $f['tab'] !== 'today' ? $f['tab'] : null, 'q' => $f['q'] ?: null, 'us' => $f['us'] ?: null, 'fl' => $f['fl'] ?: null, 'ag' => $f['ag'] ?: null, 'ph' => $f['ph'] ?: null, 'now' => ($f['now'] ?? '') ?: null, 'ow' => ($f['ow'] ?? '') ?: null,
+            'tab' => $f['tab'] !== 'today' ? $f['tab'] : null, 'q' => $f['q'] ?: null, 'us' => $f['us'] ?: null, 'fl' => $f['fl'] ?: null, 'or' => ($f['or'] ?? '') ?: null, 'ag' => $f['ag'] ?: null, 'ph' => $f['ph'] ?: null, 'now' => ($f['now'] ?? '') ?: null, 'ow' => ($f['ow'] ?? '') ?: null,
             'mu' => ($f['mu'] ?? 0) ?: null, 'xu' => ($f['xu'] ?? 0) ?: null,
             'per' => $per !== 25 ? $per : null, 'page' => $page > 1 ? $page : null,
         ], static fn($v) => $v !== null);
@@ -297,6 +297,7 @@ final class ProspectosController extends Responder
         $ctx = [['Lista', Prospects::TABS[$f['tab']] ?? $f['tab']]];
         if ($f['us'] !== '') { $ctx[] = ['Estado', str_replace(',', ', ', $f['us'])]; }
         if ($f['fl'] !== '') { $ctx[] = ['Flota', implode(', ', array_map(static fn(string $k): string => Prospects::FLEETS[$k] ?? $k, explode(',', $f['fl'])))]; }
+        if (($f['or'] ?? '') !== '') { $ctx[] = ['Origen', implode(', ', array_map(static fn(string $k): string => Prospects::SOURCES[$k] ?? $k, explode(',', $f['or'])))]; }
         if ($f['ag'] > 0) { $ctx[] = ['Autoridad', Prospects::AGES[$f['ag']] ?? (string) $f['ag']]; }
         if ($f['ph'] === 'mail') { $ctx[] = ['Correo', 'Solo con correo']; }
         if (($f['now'] ?? '') === '1') { $ctx[] = ['Horario', 'Solo llamables ahora']; }

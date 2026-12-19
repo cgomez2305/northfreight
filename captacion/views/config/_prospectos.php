@@ -74,6 +74,31 @@ $c = is_array($pRun) ? ($pRun['counters'] ?? []) : [];
     <form method="post" action="/config/prospects/window"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button class="btn btn--secondary" type="submit"<?= $locked ? ' disabled' : '' ?>><?= Ui::icon('refresh') ?>Revisar toda la ventana otra vez</button></form></footer>
 </section>
 
+<?php /* Fase BG: otras fuentes de FMCSA, cada una con su interruptor y su tope diario */
+$pSignals = is_array($pSignals ?? null) ? $pSignals : [];
+?>
+<form method="post" action="/config/prospects/sources" class="cfg-form" novalidate>
+  <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+  <fieldset class="cfg-fs"<?= $locked ? ' disabled' : '' ?>>
+    <section class="card cfg-card" aria-labelledby="pz-t">
+      <header class="card__h"><h2 class="label" id="pz-t">Otras fuentes de FMCSA</h2></header>
+      <div class="card__b">
+        <p class="muted pf-hint">Además de las autoridades recién concedidas, la búsqueda diaria trae carriers con otra señal fresca de los mismos datos abiertos de FMCSA. Pasan los mismos filtros de arriba (flota, estados, carga, teléfono) y nunca entra un número de «No llamar más» ni alguien que ya es lead. Cada fuente tiene su propio tope diario.</p>
+        <div class="pf-grid">
+          <?php foreach (\Captacion\Services\ProspectSignals::KINDS as $k => [, $label, , $desc]): $st = is_array($pSignals[$k] ?? null) ? $pSignals[$k] : null; ?>
+          <div class="pz-src">
+            <label class="tgl"><input type="checkbox" name="src_<?= $e($k) ?>" value="1"<?= !empty($pc['src_' . $k]) ? ' checked' : '' ?>><span class="tgl__t"><b><?= $e($label) ?></b><small><?= $e($desc) ?></small></span></label>
+            <label class="field"><span>Tope diario<span class="sr"> de <?= $e(mb_strtolower($label)) ?></span></span><input type="text" name="cap_<?= $e($k) ?>" value="<?= $e($pc['cap_' . $k]) ?>" inputmode="numeric" maxlength="3" autocomplete="off"></label>
+            <p class="muted"><?php if ($st === null): ?>Todavía no ha corrido.<?php else: ?>Última corrida <?= $e($st['day'] ?? '—') ?>: <b><?= $e((int) ($st['counters']['new'] ?? 0)) ?></b> nuevos de <?= $e((int) ($st['counters']['read'] ?? 0)) ?> leídos<?= !empty($st['capped']) ? ' (tope alcanzado)' : (empty($st['finished']) ? ' (sigue a la próxima hora)' : '') ?>.<?php if (!empty($st['error'])): ?> Error: <?= $e($st['error']) ?><?php endif; ?><?php endif; ?></p>
+          </div>
+          <?php endforeach; ?>
+        </div>
+      </div>
+      <footer class="card__f"><span class="muted">El guion nunca debe mencionar la inspección: la ficha se lo recuerda al agente.</span><button class="btn btn--primary" type="submit"><span class="btn__t">Guardar fuentes</span></button></footer>
+    </section>
+  </fieldset>
+</form>
+
 <?php /* Fase AU: llamadas, guion y correos automáticos (cadencia, fase AW) */ ?>
 <form method="post" action="/config/prospects/calls" class="cfg-form" novalidate>
   <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">

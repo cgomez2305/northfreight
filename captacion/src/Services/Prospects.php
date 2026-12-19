@@ -34,7 +34,8 @@ final class Prospects
     public const TABS = ['today' => 'Lista de hoy', 'to_call' => 'Por llamar', 'no_answer' => 'Sin respuesta', 'talked' => 'Conversó', 'interested' => 'Interesado', 'not_interested' => 'No interesado', 'dnc' => 'No llamar más'];
     public const RESULT_ICONS = ['no_answer' => 'phone', 'voicemail' => 'inbox', 'talked' => 'chat', 'interested' => 'star', 'not_interested' => 'x', 'wrong_number' => 'alert', 'dnc' => 'shield'];
     /** Origen del prospecto (columna source). */
-    public const SOURCES = ['socrata' => 'FMCSA · autoridades nuevas', 'manual' => 'Añadido a mano', 'csv' => 'Importado de CSV', 'demo' => 'Demostración'];
+    public const SOURCES = ['socrata' => 'FMCSA · autoridades nuevas', 'fmcsa_pending' => 'FMCSA · solicitudes en trámite', 'fmcsa_reinstated' => 'FMCSA · autoridades reactivadas',
+        'fmcsa_inspection' => 'FMCSA · inspecciones en carretera', 'manual' => 'Añadido a mano', 'csv' => 'Importado de CSV', 'demo' => 'Demostración'];
     /** Intentos sin respuesta por defecto antes de cerrar (fase AW: configurable de 3 a 6 en Configuración > Prospectos, `maxAttempts()`). */
     public const MAX_ATTEMPTS = 3;
     /** Fase AW: idioma que prefiere el transportista (columna lang; NULL = sin saber). */
@@ -158,6 +159,7 @@ final class Prospects
         return [
             'tab' => isset(self::TABS[$tab]) ? $tab : 'today', 'q' => $s('q', 100), 'us' => LeadQuery::multi($in['us'] ?? null, static fn(string $v): ?string => isset(UsStates::NAMES[strtoupper($v)]) ? strtoupper($v) : null),
             'fl' => LeadQuery::multi($in['fl'] ?? null, static fn(string $v): ?string => isset(self::FLEETS[$v]) ? $v : null),
+            'or' => LeadQuery::multi($in['or'] ?? null, static fn(string $v): ?string => isset(self::SOURCES[$v]) ? $v : null),   // fase BG: origen del prospecto
             'ag' => isset(self::AGES[$ag]) ? $ag : 0, 'ph' => $s('ph', 4) === 'mail' ? 'mail' : '', 'now' => $s('now', 1) === '1' ? '1' : '',
             'ow' => preg_match('/^(none|[1-9]\d{0,9})$/', $s('ow', 10)) === 1 ? $s('ow', 10) : '',   // fase BC: agente asignado (none = bolsa general); solo administradores
             'mu' => preg_match('/^\d{1,4}$/', $s('mu', 4)) === 1 && (int) $s('mu', 4) > 0 ? (int) $s('mu', 4) : 0,   // fase BD: unidades mínimas (p. ej. 6 = más de 5)
@@ -235,6 +237,11 @@ final class Prospects
             if ($fl) {
                 $w[] = '(' . implode(' OR ', $fl) . ')';
             }
+        }
+        if (($f['or'] ?? '') !== '') {   // fase BG: una o varias fuentes
+            $or = LeadQuery::vals($f, 'or');
+            $w[] = 'p.source IN (' . implode(',', array_fill(0, count($or), '?')) . ')';
+            $params = array_merge($params, $or);
         }
         if (($f['mu'] ?? 0) > 0) {
             $w[] = 'p.fleet_size >= ?';
@@ -345,7 +352,8 @@ final class Prospects
     /**
      * Prioridad de llamada (fase AU), de mayor a menor peso: respondió a un correo y aún no se le llamó (+50), hizo clic en un correo después de la última llamada (+30),
      * pidió que lo llamaran a una hora que ya llegó (+25), seguimiento de «Conversó» o «Interesado» que toca (+20), flota de 1 a 5 (+12) o de 6 a 10 (+8), autoridad de
-     * 30 días o menos (+15), 90 (+10) o 180 (+5), carga general declarada (encaja con dry van y Relay, +10), tiene correo (+3) y −4 por cada intento sin respuesta.
+     * 30 días o menos (+15), 90 (+10) o 180 (+5), señal reciente de las otras fuentes (fase BG: solicitud, reactivación o inspección de 14 días o menos +15, de 30 +8),
+     * carga general declarada (encaja con dry van y Relay, +10), tiene correo (+3) y −4 por cada intento sin respuesta.
      * Es un orden de trabajo, no una predicción: no usa nada que FMCSA no publique o que el equipo no haya registrado.
      * @return array{0:string,1:list<mixed>}
      */
@@ -358,8 +366,9 @@ final class Prospects
             + 20 * (p.status IN ('talked', 'interested') AND p.next_call_at IS NOT NULL AND p.next_call_at <= ?)
             + CASE WHEN p.fleet_size BETWEEN 1 AND 5 THEN 12 WHEN p.fleet_size BETWEEN 6 AND 10 THEN 8 ELSE 0 END
             + CASE WHEN p.authority_granted_at >= ? THEN 15 WHEN p.authority_granted_at >= ? THEN 10 WHEN p.authority_granted_at >= ? THEN 5 ELSE 0 END
+            + CASE WHEN p.signal_at >= ? THEN 15 WHEN p.signal_at >= ? THEN 8 ELSE 0 END
             + 10 * COALESCE(JSON_CONTAINS(p.cargo, '\"genfreight\"'), 0) + 3 * (p.email IS NOT NULL) - 4 * p.attempts)";
-        return [$sql, [$at, $at, $day(30), $day(90), $day(180)]];
+        return [$sql, [$at, $at, $day(30), $day(90), $day(180), $day(14), $day(30)]];
     }
 
     /** Etiqueta y motivos de la prioridad de una fila (la misma regla que prioritySql, para mostrarla). @return array{level:string,label:string,why:list<string>} */
@@ -388,6 +397,9 @@ final class Prospects
                 $why[] = 'Autoridad de ' . max(0, $days) . ($days === 1 ? ' día' : ' días');
             }
         }
+        if (($sig = self::signalInfo($r, $now)) !== null && $sig['days'] <= 30) {
+            $why[] = $sig['short'];
+        }
         if (in_array('genfreight', (array) ($r['cargo'] ?? []), true)) {
             $why[] = 'Carga general (encaja con dry van)';
         }
@@ -397,6 +409,29 @@ final class Prospects
         $p = (int) ($r['prio'] ?? 0);
         $level = $p >= self::PRIO_HIGH ? 'high' : ($p >= self::PRIO_MID ? 'mid' : 'low');
         return ['level' => $level, 'label' => ['high' => 'Prioridad alta', 'mid' => 'Prioridad media', 'low' => 'Prioridad baja'][$level], 'why' => $why];
+    }
+
+    /**
+     * Fase BG: por qué entró un prospecto de las otras fuentes de FMCSA. null si no viene de una de ellas o no tiene fecha de señal.
+     * short va en los motivos de la prioridad; long en la ficha; note es lo que el agente no debe decir en la llamada.
+     * @return array{days:int,date:string,short:string,long:string,note:?string}|null
+     */
+    public static function signalInfo(array $r, int $now): ?array
+    {
+        $src = (string) ($r['source'] ?? '');
+        $at = (string) ($r['signal_at'] ?? '');
+        if (!in_array($src, ['fmcsa_pending', 'fmcsa_reinstated', 'fmcsa_inspection'], true) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $at) !== 1) {
+            return null;
+        }
+        $days = max(0, (int) floor(($now - (int) strtotime($at . ' 00:00:00 UTC')) / 86400));
+        $ago = $days === 0 ? 'hoy' : ($days === 1 ? 'ayer' : 'hace ' . $days . ' días');
+        $d = Fmt::et($at . ' 12:00:00');
+        $date = Fmt::dayLabel($d) . ' ' . $d->format('Y');
+        return match ($src) {
+            'fmcsa_pending' => ['days' => $days, 'date' => $date, 'short' => 'Solicitó su autoridad ' . $ago, 'long' => 'Solicitó su autoridad el ' . $date . '; todavía no la tiene activa.', 'note' => null],
+            'fmcsa_reinstated' => ['days' => $days, 'date' => $date, 'short' => 'Reactivó su autoridad ' . $ago, 'long' => 'Reactivó su autoridad el ' . $date . ' tras una suspensión.', 'note' => null],
+            default => ['days' => $days, 'date' => $date, 'short' => 'Rodando: inspección ' . $ago, 'long' => 'Pasó una inspección en carretera el ' . $date . ': está operando.', 'note' => 'No menciones la inspección en la llamada.'],
+        };
     }
 
     /**

@@ -5,7 +5,7 @@ use Captacion\Services\JobPostings;
 
 /** Variables: $jobs, $pub, $siteUrl, $today, $siteFile, $csrf */
 $chip = ['active' => 'ok', 'paused' => 'warm', 'draft' => 'plain', 'closed' => 'dq'];
-$day = static fn(?string $d): string => $d === null ? '—' : (new DateTimeImmutable($d))->format('j M Y');
+$day = static fn(?string $d): string => $d === null ? '—' : \Captacion\Services\Fmt::dayLabel(new DateTimeImmutable($d)) . ' ' . (new DateTimeImmutable($d))->format('Y');   // mes en español
 $nActive = count(array_filter($jobs, static fn($j) => $j['status'] === 'active' && !JobPostings::expired($j)));
 ?>
 <div class="page-head">
