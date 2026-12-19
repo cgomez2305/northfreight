@@ -1,5 +1,5 @@
 /* Recorrido de bienvenida (/bienvenida, fase BF): todas las cuentas. Sobre panel.css. Sin JS se ven todos los pasos seguidos. */
-.ob{max-width:760px;margin:0 auto;display:grid;gap:16px}
+.ob{width:100%;max-width:760px;margin:0 auto;display:grid;gap:16px}
 .ob-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .ob-kicker{display:inline-flex;align-items:center;gap:8px;margin:0;font-size:var(--fs-sm);color:var(--ink-2)}
 .ob-kicker .ic{width:16px;height:16px;color:var(--accent)}

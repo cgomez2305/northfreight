@@ -183,11 +183,11 @@ if ($wMsg !== null): ?>
 <?php if (empty($hideTabbar)): ?>
 <nav class="tabbar" aria-label="Acceso rápido">
 <?php if (!empty($isCaller)): ?>
-  <a class="tab<?= $active === 'prospectos' && !str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar') ? ' is-on' : '' ?>" href="/prospectos"><?= Ui::icon('phone') ?><span>Mis llamadas</span></a>
-  <a class="tab<?= str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar') ? ' is-on' : '' ?>" href="/prospectos/llamar"><?= Ui::icon('zap') ?><span>Modo llamada</span></a>
+  <a class="tab<?= $active === 'prospectos' && !str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar') ? ' is-on' : '' ?>" href="/prospectos"><?= Ui::icon('phone') ?><span>Mi lista</span></a>
+  <a class="tab<?= str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar') ? ' is-on' : '' ?>" href="/prospectos/llamar"><?= Ui::icon('zap') ?><span>Llamar</span></a>
 <?php elseif (!empty($isSupervisor)): ?>
   <a class="tab<?= $active === 'prospectos' && !str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar') ? ' is-on' : '' ?>" href="/prospectos"><?= Ui::icon('phone') ?><span>Prospectos</span></a>
-  <a class="tab<?= str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar') ? ' is-on' : '' ?>" href="/prospectos/llamar"><?= Ui::icon('zap') ?><span>Modo llamada</span></a>
+  <a class="tab<?= str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/prospectos/llamar') ? ' is-on' : '' ?>" href="/prospectos/llamar"><?= Ui::icon('zap') ?><span>Llamar</span></a>
   <a class="tab<?= $active === 'guiones' ? ' is-on' : '' ?>" href="/guiones"><?= Ui::icon('file') ?><span>Guiones</span></a>
   <a class="tab<?= $active === 'equipo' ? ' is-on' : '' ?>" href="/equipo"><?= Ui::icon('users') ?><span>Equipo</span></a>
 <?php elseif (!empty($isViewer)): ?>

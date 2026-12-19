@@ -1557,3 +1557,4 @@ Carlos: «¿no hiciste un onboarding cuando alguien nuevo ingrese al panel? Hast
 - `60_bienvenida`, 33 casos: contenido por rol, avance real (invitar y llamar marcan su paso), primer login a `/bienvenida` en los cuatro roles, CSRF, vuelta al inicio, siguiente login directo, Actividad, aviso de avance, repetir y sin sesión.
 - `59`, `39`, `17` y `36` cubren las rutas nuevas.
 - Probado en la demo con supervisor y administrador a 1440 px y agente a 390 px; axe sin violaciones.
+- Revisión con capturas del supervisor (1440 px claro y oscuro, 390 px): la tarjeta del recorrido tenía un ancho distinto en cada paso (ahora `width:100%` con tope de 760 px), «Modo llamada» y «Mis llamadas» partían en dos líneas en la barra inferior del móvil (ahora «Llamar» y «Mi lista») y el botón «Ocultar» de los avisos de inicio quedaba más bajo que el texto.
