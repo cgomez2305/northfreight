@@ -1639,3 +1639,10 @@ A desde 65, B desde 45, C desde 25, D por debajo. «Pocas millas» es un indicio
 **Pruebas:** `62_calificacion` (36 casos: dueño, cálculo y cortes, riesgo, millas, enriquecimiento con FMCSA simulado, prioridad, filtro, guion, reportes, exportación, aprendizaje con 80 llamadas y topes, panel). `23` cuenta las 3 consultas nuevas del cruce; `61` comprueba que la inspección reciente suma en la calificación. Prueba real en la demo: 24 carriers de las fuentes nuevas cruzados en 1,2 s; 9 A, 13 B, 2 C.
 
 **Honestidad:** al principio la calificación es una regla razonada (encaje con lo que NorthStar vende), no una predicción comprobada; Reportes «Por calificación» y el aprendizaje dirán si acierta. Pendiente: revisar los cortes y pesos con los primeros resultados reales.
+
+**Ajuste posterior (2026-12-19, Carlos: «que se pueda filtrar por calificación, que siempre esté ordenado por prioridad y que la calificación quede a la vista en la lista»):**
+- Orden: TODAS las pestañas de Prospectos van de mayor a menor prioridad (`Prospects::ordering`); a igual prioridad, primero quien se puede llamar ahora y después la autoridad más nueva. Antes «Conversó» e «Interesado» iban por la última llamada y el resto ponía siempre primero a los llamables aunque tuvieran menos prioridad. El Modo llamada sigue mostrando solo a quien se puede llamar ahora.
+- La calificación es una etiqueta de color en cada fila, antes del estado (A verde, B ámbar, C y D gris; columna «Calificación y estado»).
+- Filtro rápido a la vista junto a «Solo llamables ahora»: Todas · A · B · C · D, con cuántos hay de cada letra con los filtros actuales (`Prospects::gradeFacets`). El filtro de varias letras sigue dentro de «Filtros».
+- Sin CSS nuevo: la primera pantalla de `/prospectos` está a 95 B del tope de 45.000 (se usaron `.chip` y `.seg` de `panel.css`).
+- Pruebas: `45` (la prioridad manda aunque esté fuera de horario; a igual prioridad, el llamable primero) y `62` (filtro rápido y etiqueta en la fila).

@@ -192,6 +192,18 @@ final class Prospects
         return $out;
     }
 
+    /** Fase BH: cuántos prospectos hay de cada calificación con los filtros actuales (sin el de calificación), para el filtro rápido. @return array<string,int> */
+    public static function gradeFacets(array $f, int $now): array
+    {
+        $f['gr'] = '';
+        [$sql, $p] = self::where($f, $now);
+        $out = array_fill_keys(array_keys(ProspectGrade::GRADES), 0);
+        foreach (Db::all("SELECT p.grade AS g, COUNT(*) AS n FROM prospects_fmcsa p WHERE $sql AND p.grade IS NOT NULL GROUP BY p.grade", $p) as $r) {
+            $out[(string) $r['g']] = (int) $r['n'];
+        }
+        return $out;
+    }
+
     /** WHERE de la lista (alias p) para otros servicios: los correos en lote a prospectos usan los mismos filtros. @return array{0:string,1:list<mixed>} */
     public static function whereFor(array $f, int $now, bool $withTab = true): array
     {
@@ -335,17 +347,15 @@ final class Prospects
     {
         [$prio, $pp] = self::prioritySql($now);
         $sel = "$prio AS prio, " . self::REPLIED_NEW . ' AS replied_new, ' . self::CLICKED_NEW . ' AS clicked_new';
-        $order = 'p.authority_granted_at DESC, p.completeness DESC, p.id ASC';
+        // Fase BH (Carlos: «que siempre esté ordenado por orden de prioridad»): todas las pestañas van de mayor a menor prioridad; a igual prioridad, primero quien se
+        // puede llamar ahora (en horario y con teléfono) y después la autoridad más nueva. Antes «Conversó» e «Interesado» iban por la última llamada y el resto por autoridad.
+        $order = 'prio DESC';
         $op = [];
-        if (in_array($tab, ['talked', 'interested'], true)) {
-            $order = 'p.last_call_at DESC, p.id DESC';
-        } elseif (in_array($tab, ['today', 'to_call', 'no_answer'], true)) {
-            $order = 'prio DESC, ' . $order;
-            if (($ok = self::callableStates($now)) !== []) {
-                $order = '(p.phone IS NOT NULL AND p.state IN (' . implode(',', array_fill(0, count($ok), '?')) . ')) DESC, ' . $order;
-                $op = $ok;
-            }
+        if (($ok = self::callableStates($now)) !== []) {
+            $order .= ', (p.phone IS NOT NULL AND p.state IN (' . implode(',', array_fill(0, count($ok), '?')) . ')) DESC';
+            $op = $ok;
         }
+        $order .= ', p.authority_granted_at DESC, p.completeness DESC, p.id ASC';
         return [$sel, $pp, $order, $op];
     }
 

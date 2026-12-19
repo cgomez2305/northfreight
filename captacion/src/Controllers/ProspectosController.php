@@ -198,7 +198,7 @@ final class ProspectosController extends Responder
         $cron = Settings::get('cron.prospects');
         \Captacion\Middleware\SecurityHeaders::$voice = \Captacion\Services\Vonage::configured();
         self::page('prospectos', $user, 'prospectos', [[($user['role'] ?? '') === 'caller' ? 'Mis llamadas' : 'Prospectos', null]], [
-            'title' => 'Prospectos', 'css' => ['prospectos'], 'js' => ['prospectos'], 'f' => $f, 'per' => $per, 'list' => $page, 'counts' => Prospects::counts($f, $now), 'stateFacets' => Prospects::stateFacets(),
+            'title' => 'Prospectos', 'css' => ['prospectos'], 'js' => ['prospectos'], 'f' => $f, 'per' => $per, 'list' => $page, 'counts' => Prospects::counts($f, $now), 'stateFacets' => Prospects::stateFacets(), 'gradeFacets' => Prospects::gradeFacets($f, $now),
             'callable' => in_array($f['tab'], ['today', 'to_call', 'no_answer'], true) ? Prospects::callableCount($f, $now) : null, 'history' => Prospects::historyFor(array_column($page['rows'], 'id')), 'mailed' => \Captacion\Services\ProspectMail::lastFor(array_column($page['rows'], 'id')), 'autoMails' => ProspectAutoMail::lastFor(array_column($page['rows'], 'id')), 'now' => $now,
             'stats' => Prospects::todayStats($now, (int) $user['id']), 'script' => ProspectScripts::forUser($user, $lst['id'] ?? null), 'agent' => self::agent($user), 'summary' => Prospects::summary($now), 'cfg' => $cfg, 'run' => $run,
             'cron' => is_array($cron) ? $cron : null, 'totalAll' => (int) (Prospects::scopedTo() !== null ? \Captacion\Db::value('SELECT COUNT(*) FROM prospects_fmcsa WHERE deleted_at IS NULL AND assigned_to = ?', [Prospects::scopedTo()]) : \Captacion\Db::value('SELECT COUNT(*) FROM prospects_fmcsa WHERE deleted_at IS NULL')),

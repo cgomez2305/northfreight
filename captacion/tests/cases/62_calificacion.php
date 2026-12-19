@@ -144,6 +144,10 @@ return static function (array $ctx): void {
     T::ok($panel->login($admin['email']), 'login del administrador');
     $pg = $panel->get('/prospectos?tab=all&gr=A')['body'];
     T::ok(str_contains($pg, 'Calificación A') && str_contains($pg, 'Pregunta por Maria Lopez') && str_contains($pg, 'Calificación: A'), 'Prospectos: calificación en la fila, «Pregunta por» con el dueño y filtro activo');
+    $pg = $panel->get('/prospectos?tab=all')['body'];
+    T::ok(str_contains($pg, 'aria-label="Filtrar por calificación"') && str_contains($pg, 'gr=A') && str_contains($pg, 'Calificación <b>A</b>') && str_contains($pg, 'Calificación y estado'),
+        'Prospectos: filtro rápido por letra a la vista (con cuántos hay) y la calificación como etiqueta en cada fila');
+    T::eq(Prospects::gradeFacets(Prospects::filters(['tab' => 'all']), $now)['A'], (int) Db::value("SELECT COUNT(*) FROM prospects_fmcsa WHERE grade = 'A'"), '  la cuenta de cada letra coincide con la lista');
     $cfg = $panel->get('/config?tab=prospectos')['body'];
     T::ok(str_contains($cfg, 'Calificación de prospectos') && str_contains($cfg, 'action="/config/prospects/grade"') && str_contains($cfg, 'veces el promedio'), 'Configuración: tarjeta de la calificación con lo aprendido');
     Db::insert('prospect_calls', ['prospect_id' => $a, 'user_id' => $admin['id'], 'result' => 'talked', 'attempt_no' => 2, 'created_at' => gmdate('Y-m-d H:i:s', time() - 60)]);   // el panel corre con la hora real

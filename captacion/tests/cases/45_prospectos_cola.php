@@ -45,11 +45,16 @@ return static function (array $ctx): void {
         'authority_granted_at' => $granted, 'status' => 'to_call', 'listed_on' => '2026-11-20', 'created_at' => Clock::now(), 'updated_at' => Clock::now()]);
     if ($ok && $out) {
         $late = $mk('9200001', $out[0], '+13055550101', '2026-11-21');   // autoridad más nueva pero fuera de horario
-        $now1 = $mk('9200002', $ok[0], '+13055550102', '2026-11-01');    // más vieja pero llamable ya
-        $noPh = $mk('9200003', $ok[0], null, '2026-11-22');              // en horario pero sin teléfono: no cuenta como llamable
+        $now1 = $mk('9200002', $ok[0], '+13055550102', '2026-11-21');    // misma prioridad, llamable ya
+        $noPh = $mk('9200003', $ok[0], null, '2026-11-21');              // en horario pero sin teléfono: no cuenta como llamable
         $f = Prospects::filters([]);
         $ids = array_map(static fn($r) => (int) $r['id'], Prospects::page($f, $now, 1, 25)['rows']);
-        T::ok(array_search($now1, $ids, true) < array_search($late, $ids, true) && array_search($now1, $ids, true) < array_search($noPh, $ids, true), 'orden: primero los que se pueden llamar ya, aunque su autoridad sea más vieja');
+        T::ok(array_search($now1, $ids, true) < array_search($late, $ids, true) && array_search($now1, $ids, true) < array_search($noPh, $ids, true), 'orden: a igual prioridad, primero los que se pueden llamar ya');
+        // fase BH (Carlos: «que siempre esté ordenado por orden de prioridad»): la prioridad manda aunque esté fuera de horario
+        $top = $mk('9200004', $out[0], '+13055550104', '2026-11-21');
+        Db::run("UPDATE prospects_fmcsa SET grade = 'A', grade_score = 95 WHERE id = ?", [$top]);
+        $ids = array_map(static fn($r) => (int) $r['id'], Prospects::page($f, $now, 1, 25)['rows']);
+        T::ok(array_search($top, $ids, true) < array_search($now1, $ids, true), 'orden: la prioridad manda; un prospecto de prioridad más alta va antes aunque esté fuera de horario');
         $only = array_map(static fn($r) => (int) $r['id'], Prospects::page(Prospects::filters(['now' => '1']), $now, 1, 25)['rows']);
         T::ok(in_array($now1, $only, true) && !in_array($late, $only, true) && !in_array($noPh, $only, true), 'filtro «Solo llamables ahora»: solo en horario y con teléfono');
         T::eq(Prospects::callableCount($f, $now), 1, '  y el conteo de llamables de la pestaña coincide');

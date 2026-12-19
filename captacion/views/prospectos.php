@@ -168,6 +168,12 @@ $drop = static fn(string $k): string => '/prospectos' . Ui::qs(array_diff_key($q
     </div>
   </div>
   <?php if ($callable !== null && $rows): ?><a class="seg__i pbar__now<?= $f['now'] === '1' ? ' is-on' : '' ?>" href="<?= $e('/prospectos' . Ui::qs(array_merge(array_diff_key($qsBase, ['now' => 1, 'page' => 1]), $f['now'] === '1' ? [] : ['now' => '1']))) ?>" title="Solo quienes están en horario permitido (8 a. m. a 9 p. m. hora local) y tienen teléfono"<?= $f['now'] === '1' ? ' aria-current="page"' : '' ?>>Solo llamables ahora<span class="ptab__n"><?= $e(Fmt::num($callable)) ?></span></a><?php endif; ?>
+  <?php if (array_sum($gradeFacets ?? []) > 0 || $grSel): ?>
+  <div class="seg" role="group" aria-label="Filtrar por calificación">
+    <a class="seg__i<?= !$grSel ? ' is-on' : '' ?>"<?= !$grSel ? ' aria-current="true"' : '' ?> href="<?= $e('/prospectos' . Ui::qs(array_diff_key($qsBase, ['gr' => 1, 'page' => 1]))) ?>">Todas</a>
+    <?php foreach (\Captacion\Services\ProspectGrade::GRADES as $gk => $gl): $gOn = $grSel === [$gk]; ?><a class="seg__i<?= $gOn ? ' is-on' : '' ?>"<?= $gOn ? ' aria-current="true"' : '' ?> href="<?= $e('/prospectos' . Ui::qs(array_merge(array_diff_key($qsBase, ['gr' => 1, 'page' => 1]), ['gr' => $gk]))) ?>" title="<?= $e($gl) ?>"><?= $e($gk) ?> <span class="muted"><?= $e((int) ($gradeFacets[$gk] ?? 0)) ?></span></a><?php endforeach; ?>
+  </div>
+  <?php endif; ?>
   <?php if ($rows): ?><label class="perpage"><span>Por página</span><select data-per aria-label="Prospectos por página"><?php foreach (Prospects::PER as $n): ?><option value="<?= $e($n) ?>"<?= $per === $n ? ' selected' : '' ?>><?= $e($n) ?></option><?php endforeach; ?></select></label><?php endif; ?>
 </form>
 <?php if ($chips): ?>
@@ -189,7 +195,7 @@ $drop = static fn(string $k): string => '/prospectos' . Ui::qs(array_diff_key($q
   <?php endif; ?>
 </section>
 <?php else: ?>
-<div class="pr-head" aria-hidden="true"><span>Estado</span><span>Transportista</span><span>Ubicación y hora local</span><span>Flota</span><span>Autoridad</span><span>Intentos</span></div>
+<div class="pr-head" aria-hidden="true"><span>Calificación y estado</span><span>Transportista</span><span>Ubicación y hora local</span><span>Flota</span><span>Autoridad</span><span>Intentos</span></div>
 <ol class="plist" aria-label="Prospectos">
 <?php foreach ($rows as $r):
     require __DIR__ . '/_prospect_vars.php';
@@ -197,7 +203,7 @@ $drop = static fn(string $k): string => '/prospectos' . Ui::qs(array_diff_key($q
   <li class="pc<?= $dnc ? ' is-dnc' : '' ?><?= $conv ? ' is-conv' : '' ?><?= $callNow ? ' is-now' : '' ?>" id="p-<?= $e($id) ?>">
     <details class="pr" data-pr>
       <summary class="pr__s" aria-describedby="pd-<?= $e($id) ?>">
-        <span class="pr__st"><span class="chip chip--<?= $e($statusChip) ?>"><?php if ($statusChip !== 'plain'): ?><i class="dot"></i><?php endif; ?><?= $e(Prospects::STATUSES[$r['status']] ?? $r['status']) ?></span><?php if (isset(\Captacion\Services\ProspectGrade::GRADES[(string) ($r['grade'] ?? '')])): ?><small class="pr__pri" title="<?= $e(implode(' · ', $prio['why'])) ?>"><i class="dot dot--<?= $e(['A' => 'high', 'B' => 'mid'][$r['grade']] ?? 'low') ?>"></i>Calificación <?= $e($r['grade']) ?></small><?php elseif ($open && $prio['level'] === 'high'): ?><small class="pr__pri" title="<?= $e(implode(' · ', $prio['why'])) ?>"><i class="dot dot--high"></i>Prioridad alta</small><?php endif; ?></span>
+        <span class="pr__st"><?php if (isset(\Captacion\Services\ProspectGrade::GRADES[(string) ($r['grade'] ?? '')])): ?><span class="chip chip--<?= $e(['A' => 'ok', 'B' => 'warm-o'][$r['grade']] ?? 'plain') ?>" title="<?= $e(\Captacion\Services\ProspectGrade::GRADES[$r['grade']] . ' · ' . (int) $r['grade_score'] . ' de 100') ?>">Calificación <b><?= $e($r['grade']) ?></b></span><?php endif; ?><span class="chip chip--<?= $e($statusChip) ?>"><?php if ($statusChip !== 'plain'): ?><i class="dot"></i><?php endif; ?><?= $e(Prospects::STATUSES[$r['status']] ?? $r['status']) ?></span><?php if ($open && $prio['level'] === 'high'): ?><small class="pr__pri" title="<?= $e(implode(' · ', $prio['why'])) ?>"><i class="dot dot--high"></i>Prioridad alta</small><?php endif; ?></span>
         <span class="pr__who"><b class="pr__n" id="pn-<?= $e($id) ?>"><?= $e($name) ?></b><span class="pr__ids mono">USDOT <?= $e($r['usdot']) ?><?= $r['mc_number'] ? ' · ' . $e($r['mc_number']) : '' ?><?= ($r['lang'] ?? '') === 'es' ? ' · <abbr title="Prefiere hablar en español">ES</abbr>' : '' ?></span><?php if ($replied): ?><span class="pr__rep"><?= Ui::icon('mail') ?>Respondió al correo <?= $e(Fmt::ago((string) $r['email_replied_at'])) ?></span><?php endif; ?><?php if (!$isAgent && !empty($r['assigned_to'])): ?><small class="muted"><?= Ui::icon('user') ?> <?= $e($callers[(int) $r['assigned_to']] ?? 'Agente inactivo') ?></small><?php endif; ?></span>
         <span class="pr__loc"><?= $e($loc) ?><small class="pr__tz<?= $callNow ? ' is-ok' : '' ?>"><?php if (!$tz['known']): ?>Sin hora local<?php elseif ($tz['allowed']): ?><i class="dot is-ok"></i><?= $e($tz['local_hm']) ?> <?= $e($tz['zone_label']) ?> · en horario<?php else: ?><?= $e($tz['local_hm']) ?> <?= $e($tz['zone_label']) ?><?= $tz['opens_in'] ? ' · abre en ' . $e(Fmt::dur((int) $tz['opens_in'])) : ' · fuera de horario' ?><?php endif; ?></small></span>
         <span class="pr__fl"><span class="pr__k">Flota </span><?= $r['fleet_size'] !== null ? $e($r['fleet_size']) . ($r['fleet_size'] == 1 ? ' unidad' : ' unidades') : '—' ?></span>
