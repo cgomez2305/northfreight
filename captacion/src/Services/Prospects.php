@@ -362,15 +362,16 @@ final class Prospects
     private const REPLIED_NEW = '(p.email_replied_at IS NOT NULL AND (p.last_call_at IS NULL OR p.last_call_at < p.email_replied_at))';
     private const CLICKED_NEW = 'EXISTS(SELECT 1 FROM prospect_campaign_recipients pcr WHERE pcr.prospect_id = p.id AND pcr.clicked_at IS NOT NULL AND (p.last_call_at IS NULL OR pcr.clicked_at > p.last_call_at))';
     /** Umbrales de la etiqueta de prioridad. */
-    public const PRIO_HIGH = 45;
-    public const PRIO_MID = 25;
+    public const PRIO_HIGH = 60;   // fase BH: solo interés real o «momento ideal»
+    public const PRIO_MID = 20;    // una calificación de 50 o más, o un seguimiento de «Conversó»
 
     /**
      * Prioridad de llamada (fase AU), de mayor a menor peso: respondió a un correo y aún no se le llamó (+50), hizo clic en un correo después de la última llamada (+30),
      * pidió que lo llamaran a una hora que ya llegó (+25), seguimiento de «Conversó» o «Interesado» que toca (+20), flota de 1 a 5 (+12) o de 6 a 10 (+8), autoridad de
      * 30 días o menos (+15), 90 (+10) o 180 (+5), señal reciente de las otras fuentes (fase BG: solicitud, reactivación o inspección de 14 días o menos +15, de 30 +8),
      * carga general declarada (encaja con dry van y Relay, +10), tiene correo (+3) y −4 por cada intento sin respuesta.
-     * Fase BH: si el prospecto ya tiene calificación (ProspectGrade), esa parte fija (flota, autoridad, señal, carga, correo) se sustituye por el 70 % de su puntuación (una A de 65 o más llega a «Prioridad alta»).
+     * Fase BH: con calificación, la parte fija (flota, autoridad, señal, carga, correo) se sustituye por el 40 % de su puntuación más 60 si es «momento ideal»
+     * (ProspectGrade::prime) con 1 intento como mucho; los pesos de interés real suben a 60 (alta por sí solos) y «Conversó» a 15; −5 por intento.
      * Es un orden de trabajo, no una predicción: no usa nada que FMCSA no publique o que el equipo no haya registrado.
      * @return array{0:string,1:list<mixed>}
      */
@@ -378,16 +379,20 @@ final class Prospects
     {
         $day = static fn(int $d): string => (new \DateTimeImmutable('@' . $now))->setTimezone(new \DateTimeZone('America/New_York'))->modify('-' . $d . ' days')->format('Y-m-d');
         $at = Clock::at($now);
-        $sql = '(50 * ' . self::REPLIED_NEW . ' + 30 * ' . self::CLICKED_NEW . "
-            + 25 * (p.callback_exact = 1 AND p.next_call_at IS NOT NULL AND p.next_call_at <= ?)
-            + 20 * (p.status IN ('talked', 'interested') AND p.next_call_at IS NOT NULL AND p.next_call_at <= ?)
-            + CASE WHEN p.grade_score IS NOT NULL THEN ROUND(p.grade_score * 0.7) ELSE (
+        // Fase BH (Carlos: «la prioridad alta no es que tenga calificación A, es que se alineen ciertos factores muy buenos»): alta = interés real del carrier
+        // (respondió o hizo clic en un correo, pidió esta hora, seguimiento de «Interesado») o el «momento ideal» de ProspectGrade::prime con 1 intento como mucho.
+        // La calificación por sí sola llega como mucho a media (40 % de su puntuación).
+        $sql = '(60 * ' . self::REPLIED_NEW . ' + 60 * ' . self::CLICKED_NEW . "
+            + 60 * (p.callback_exact = 1 AND p.next_call_at IS NOT NULL AND p.next_call_at <= ?)
+            + 60 * (p.status = 'interested' AND p.next_call_at IS NOT NULL AND p.next_call_at <= ?)
+            + 15 * (p.status = 'talked' AND p.next_call_at IS NOT NULL AND p.next_call_at <= ?)
+            + CASE WHEN p.grade_score IS NOT NULL THEN 60 * (COALESCE(JSON_EXTRACT(p.fmcsa_data, '$.prime'), 0) = 1 AND p.attempts <= 1) + ROUND(p.grade_score * 0.4) ELSE (
                 CASE WHEN p.fleet_size BETWEEN 1 AND 5 THEN 12 WHEN p.fleet_size BETWEEN 6 AND 10 THEN 8 ELSE 0 END
                 + CASE WHEN p.authority_granted_at >= ? THEN 15 WHEN p.authority_granted_at >= ? THEN 10 WHEN p.authority_granted_at >= ? THEN 5 ELSE 0 END
                 + CASE WHEN p.signal_at >= ? THEN 15 WHEN p.signal_at >= ? THEN 8 ELSE 0 END
                 + 10 * COALESCE(JSON_CONTAINS(p.cargo, '\"genfreight\"'), 0) + 3 * (p.email IS NOT NULL)) END
-            - 4 * p.attempts)";
-        return [$sql, [$at, $at, $day(30), $day(90), $day(180), $day(14), $day(30)]];
+            - 5 * p.attempts)";
+        return [$sql, [$at, $at, $at, $day(30), $day(90), $day(180), $day(14), $day(30)]];
     }
 
     /** Etiqueta y motivos de la prioridad de una fila (la misma regla que prioritySql, para mostrarla). @return array{level:string,label:string,why:list<string>} */
@@ -404,10 +409,14 @@ final class Prospects
         if ((int) ($r['callback_exact'] ?? 0) === 1 && $due) {
             $why[] = 'Pidió que lo llamaran a esta hora';
         } elseif ($due && in_array($r['status'], ['talked', 'interested'], true)) {
-            $why[] = 'Seguimiento que toca hoy';
+            $why[] = $r['status'] === 'interested' ? 'Dijo «Interesado»: seguimiento que toca hoy' : 'Conversó: seguimiento que toca hoy';
         }
         $fl = $r['fleet_size'] !== null ? (int) $r['fleet_size'] : 0;
         if (isset(ProspectGrade::GRADES[(string) ($r['grade'] ?? '')])) {   // fase BH: la calificación resume flota, autoridad, señal, carga y correo
+            $pm = ProspectGrade::prime(ProspectGrade::features($r, $now));
+            if ($pm['ok'] && (int) $r['attempts'] <= 1) {
+                $why[] = 'Momento ideal: ' . implode(', ', $pm['why']);
+            }
             $why[] = 'Calificación ' . $r['grade'] . ' (' . (int) $r['grade_score'] . ' de 100)';
             $fl = 0;
             $r = ['authority_granted_at' => null, 'cargo' => [], 'source' => ''] + $r;

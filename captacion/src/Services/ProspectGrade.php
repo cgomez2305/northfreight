@@ -93,8 +93,32 @@ final class ProspectGrade
     }
 
     /**
+     * Fase BH (Carlos: «la prioridad alta no es que tenga calificación A, es que se alineen ciertos factores muy buenos»): el «momento ideal» exige TODO esto a la vez:
+     * flota de 1 a 5, carga general declarada, opera entre estados, momento fresco (solicitud en trámite, autoridad de 90 días o menos, o reactivación o inspección de
+     * 14 días o menos), sabemos por quién preguntar (dueño) y tiene teléfono, y ningún riesgo (sin sacadas de servicio en 30 % o más de sus inspecciones ni 2 o más
+     * suspensiones). Además, en la prioridad solo cuenta con 1 intento sin respuesta como mucho (Prospects::prioritySql).
+     * @return array{ok:bool,why:list<string>,miss:list<string>}
+     */
+    public static function prime(array $f): array
+    {
+        $risk = ($f['insp'] !== null && $f['oos'] !== null && $f['insp'] >= 2 && $f['oos'] / max(1, $f['insp']) >= 0.3) || ($f['susp'] !== null && $f['susp'] >= 2);
+        $fresh = in_array($f['age'], ['pending', '90'], true) || ($f['signal_days'] !== null && $f['signal_days'] <= 14);
+        $checks = [
+            'flota chica' => $f['fleet'] === '1-5',
+            'carga general' => $f['cargo'] === 'general',
+            'opera entre estados' => $f['op'] === 'interstate',
+            $f['age'] === 'pending' ? 'solicitud en trámite' : ($f['age'] === '90' ? 'autoridad nueva' : ($f['source'] === 'fmcsa_reinstated' ? 'reactivación reciente' : 'inspección reciente')) => $fresh,
+            'dueño conocido' => $f['owner'],
+            'con teléfono' => $f['phone'],
+            'sin riesgo' => !$risk,
+        ];
+        $why = array_keys(array_filter($checks));
+        return ['ok' => count($why) === count($checks), 'why' => $why, 'miss' => array_keys(array_filter($checks, static fn($v) => !$v))];
+    }
+
+    /**
      * Calificación de una fila. @param array|null $learn modelo de ProspectLearn::model() (null = se lee; [] = sin aprendizaje)
-     * @return array{score:int,grade:string,factors:list<array{0:string,1:int}>}
+     * @return array{score:int,grade:string,factors:list<array{0:string,1:int}>,prime:bool}
      */
     public static function compute(array $r, int $now, ?array $learn = null): array
     {
@@ -165,7 +189,7 @@ final class ProspectGrade
             $score += $lf[1];
         }
         $score = max(0, min(100, $score));
-        return ['score' => $score, 'grade' => self::gradeOf($score), 'factors' => $out];
+        return ['score' => $score, 'grade' => self::gradeOf($score), 'factors' => $out, 'prime' => self::prime($f)['ok']];
     }
 
     /** Recalcula y guarda la calificación de varias filas (o de todas las abiertas). @return int filas actualizadas */
@@ -180,7 +204,8 @@ final class ProspectGrade
             $rows = Db::all("SELECT * FROM prospects_fmcsa WHERE $where ORDER BY id LIMIT 500");
             foreach ($rows as $r) {
                 $g = self::compute($r, $now, $learn);
-                Db::run('UPDATE prospects_fmcsa SET grade = ?, grade_score = ?, grade_factors = ? WHERE id = ?', [$g['grade'], $g['score'], json_encode($g['factors'], JSON_UNESCAPED_UNICODE), $r['id']]);
+                Db::run("UPDATE prospects_fmcsa SET grade = ?, grade_score = ?, grade_factors = ?, fmcsa_data = JSON_SET(COALESCE(fmcsa_data, JSON_OBJECT()), '$.prime', ?) WHERE id = ?",
+                    [$g['grade'], $g['score'], json_encode($g['factors'], JSON_UNESCAPED_UNICODE), $g['prime'] ? 1 : 0, $r['id']]);   // prime: momento ideal (prioridad alta)
                 $n++;
                 $last = (int) $r['id'];
             }

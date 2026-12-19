@@ -95,9 +95,26 @@ return static function (array $ctx): void {
     [$psql, $pp] = Prospects::prioritySql($now);
     $prio = static fn(int $id): int => (int) Db::value("SELECT $psql FROM prospects_fmcsa p WHERE p.id = ?", array_merge($pp, [$id]));
     T::ok($prio($a) > $prio($b), 'prioridad: la A va antes que la de riesgo');
-    T::eq($prio($a), (int) round((int) $pa['grade_score'] * 0.7), '  con calificación, la parte fija de la prioridad es el 70 % de la puntuación');
+    T::eq($prio($a), (int) round((int) $pa['grade_score'] * 0.4) + 60, '  momento ideal (flota chica, carga general, entre estados, autoridad nueva, dueño, teléfono, sin riesgo): 40 % de la puntuación + 60');
     $info = Prospects::priorityInfo($pa + ['prio' => $prio($a), 'replied_new' => 0, 'clicked_new' => 0, 'cargo' => ['genfreight']], $now);
-    T::ok(in_array('Calificación A (' . $pa['grade_score'] . ' de 100)', $info['why'], true) && !in_array('Flota de 1 a 5', $info['why'], true), '  el motivo es la calificación (sin repetir flota y carga)');
+    T::ok($info['level'] === 'high' && in_array('Momento ideal: flota chica, carga general, opera entre estados, autoridad nueva, dueño conocido, con teléfono, sin riesgo', $info['why'], true)
+        && !in_array('Flota de 1 a 5', $info['why'], true), '  «Prioridad alta» y dice qué factores se alinean');
+    // Carlos: «la prioridad alta no es que tenga calificación A, es que se alineen ciertos factores muy buenos»
+    Db::run("UPDATE prospects_fmcsa SET owner_name = NULL WHERE id = ?", [$a]);
+    ProspectGrade::regrade([$a], $now);
+    $pa2 = Db::one('SELECT * FROM prospects_fmcsa WHERE id = ?', [$a]);
+    $lvl = static fn(array $r): string => Prospects::priorityInfo($r + ['prio' => $prio((int) $r['id']), 'replied_new' => 0, 'clicked_new' => 0], $now)['level'];
+    T::ok($pa2['grade'] === 'A' && $lvl($pa2) === 'mid', 'una A a la que le falta un factor (no sabemos por quién preguntar) queda en prioridad media, no alta');
+    Db::run("UPDATE prospects_fmcsa SET owner_name = 'Maria Lopez', attempts = 2 WHERE id = ?", [$a]);
+    ProspectGrade::regrade([$a], $now);
+    T::ok($lvl(Db::one('SELECT * FROM prospects_fmcsa WHERE id = ?', [$a])) !== 'high', '  y el momento ideal deja de contar tras 2 intentos sin respuesta');
+    Db::run("UPDATE prospects_fmcsa SET status = 'interested', next_call_at = ? WHERE id = ?", [gmdate('Y-m-d H:i:s', $now - 60), $b]);
+    $pb2 = Db::one('SELECT * FROM prospects_fmcsa WHERE id = ?', [$b]);
+    $ib = Prospects::priorityInfo($pb2 + ['prio' => $prio($b), 'replied_new' => 0, 'clicked_new' => 0], $now);
+    T::ok($ib['level'] === 'high' && in_array('Dijo «Interesado»: seguimiento que toca hoy', $ib['why'], true), 'interés real (dijo «Interesado» y toca su seguimiento): prioridad alta aunque su calificación sea baja (' . $pb2['grade'] . ')');
+    Db::run("UPDATE prospects_fmcsa SET status = 'to_call', next_call_at = NULL WHERE id = ?", [$b]);
+    Db::run("UPDATE prospects_fmcsa SET attempts = 0 WHERE id = ?", [$a]);
+    ProspectGrade::regrade([$a], $now);
     $f = Prospects::filters(['tab' => 'all', 'gr' => 'a,z']);
     [$wsql, $wp] = Prospects::whereFor($f, $now);
     T::ok($f['gr'] === 'A' && array_column(Db::all("SELECT p.id FROM prospects_fmcsa p WHERE $wsql", $wp), 'id') === [$a], 'filtro «Calificación»: solo letras válidas y devuelve esas');
