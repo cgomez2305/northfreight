@@ -46,8 +46,17 @@ try {
     // Fase BG: otras fuentes (solicitudes en trámite, autoridades reactivadas, inspecciones en carretera), cada una con su tope y su cursor
     $sig = \Captacion\Services\ProspectSignals::tick($now, ['force' => $force]);
     $sigOut = array_map(static fn(array $x): array => ['status' => $x['status'], 'new' => $x['run']['counters']['new'] ?? 0, 'finished' => !empty($x['run']['finished']), 'error' => $x['run']['error'] ?? null], $sig);
+    // Fase BH: cruzar con FMCSA (dueño, millas, inspecciones, suspensiones) lo que aún no se cruzó y, una vez al día, recalcular lo aprendido y todas las calificaciones
+    $enr = \Captacion\Services\ProspectGrade::enrich(new \Captacion\Services\SocrataClient(), 300, $now ?? Clock::time());
+    $gradeDay = \Captacion\Services\ProspectImport::etDate($now ?? Clock::time());
+    $regraded = null;
+    if (Settings::get('prospects.regrade_day') !== $gradeDay || $force) {
+        \Captacion\Services\ProspectLearn::compute($now ?? Clock::time());
+        $regraded = \Captacion\Services\ProspectGrade::regrade(null, $now ?? Clock::time());
+        Settings::set('prospects.regrade_day', $gradeDay);
+    }
     Settings::set('cron.prospects', ['at' => Clock::now(), 'status' => $r['status'], 'day' => $run['day'] ?? null, 'finished' => !empty($run['finished'])]);
-    fwrite(STDOUT, json_encode(['status' => $r['status'], 'day' => $run['day'] ?? null, 'finished' => !empty($run['finished']), 'pages' => $run['pages'] ?? 0, 'counters' => $run['counters'] ?? null, 'error' => $run['error'] ?? null, 'signals' => $sigOut], JSON_UNESCAPED_UNICODE) . "\n");
+    fwrite(STDOUT, json_encode(['status' => $r['status'], 'day' => $run['day'] ?? null, 'finished' => !empty($run['finished']), 'pages' => $run['pages'] ?? 0, 'counters' => $run['counters'] ?? null, 'error' => $run['error'] ?? null, 'signals' => $sigOut, 'enriched' => $enr['done'], 'enrich_error' => $enr['error'], 'regraded' => $regraded], JSON_UNESCAPED_UNICODE) . "\n");
     flock($lock, LOCK_UN);
     exit($r['status'] === 'error' || in_array('error', array_column($sigOut, 'status'), true) ? 1 : 0);
 } catch (Throwable $t) {

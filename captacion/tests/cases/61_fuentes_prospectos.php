@@ -156,6 +156,8 @@ return static function (array $ctx): void {
     T::eq(Prospects::signalInfo(['source' => 'socrata', 'signal_at' => null], $now), null, 'las concesiones de siempre no llevan este motivo');
     [$psql, $pp] = Prospects::prioritySql($now);
     $prio = static fn(string $dot): int => (int) Db::value("SELECT $psql FROM prospects_fmcsa p WHERE p.usdot = ?", array_merge($pp, [$dot]));
+    T::ok(str_contains((string) Db::value("SELECT grade_factors FROM prospects_fmcsa WHERE usdot = '9400001'"), 'Inspección reciente: está rodando'), 'calificación (fase BH): la inspección reciente suma en la calificación');
+    Db::run("UPDATE prospects_fmcsa SET grade = NULL, grade_score = NULL WHERE usdot = '9400001'");   // sin calificación se usa la regla fija de antes
     Db::run("UPDATE prospects_fmcsa SET signal_at = '2026-10-01' WHERE usdot = '9400001'");
     $old = $prio('9400001');
     Db::run("UPDATE prospects_fmcsa SET signal_at = '2026-12-16' WHERE usdot = '9400001'");

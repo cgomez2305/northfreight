@@ -6,7 +6,7 @@ use Captacion\Services\Prospects;
 /** Captación saliente en /reportes (fase AT): llamadas a prospectos FMCSA y correos en lote del rango. Variables: $range. Solo agregados. */
 $ps = ProspectReport::summary((int) $range['from'], (int) $range['to']);
 $pct = static fn(int $n, int $d): string => $d > 0 ? Fmt::pct($n * 100 / $d, 0) : "—";
-$dims = ['fleet' => 'Por flota', 'age' => 'Por antigüedad de la autoridad', 'lang' => 'Por idioma que prefieren', 'source' => 'Por origen', 'state' => 'Por estado'];
+$dims = ['grade' => 'Por calificación', 'fleet' => 'Por flota', 'age' => 'Por antigüedad de la autoridad', 'lang' => 'Por idioma que prefieren', 'source' => 'Por origen', 'state' => 'Por estado'];
 $hrs = ProspectReport::hours((int) $range['from'], (int) $range['to']);   // fase AW
 $camps = ProspectReport::campaigns((int) $range['from'], (int) $range['to']);
 $ml = $ps['mail'];

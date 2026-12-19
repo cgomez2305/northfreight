@@ -43,6 +43,9 @@ final class SocrataFixture
         }
         $where = (string) ($q['$where'] ?? '');
         $limit = (int) ($q['$limit'] ?? 1000);
+        if ($m[1] === 'fx4q-ay7w' || ($m[1] === 'yu5v-wbh6' && isset($q['$group']))) {   // fase BH: inspecciones y suspensiones agrupadas (las fixtures no traen ninguna)
+            return ['status' => 200, 'body' => '[]'];
+        }
         if ($m[1] === 'yu5v-wbh6') {
             if (str_contains($where, 'crgo_dryvan')) {
                 return ['status' => 400, 'body' => (string) file_get_contents(dirname(__DIR__) . '/fixtures/socrata/error_no_such_column.json')];

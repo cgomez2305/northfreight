@@ -81,7 +81,7 @@ $aud = (string) ($v['audience'] ?? 'all');
       <?php foreach (ProspectScript::LANGS as $l => $ll): ?>
       <details class="gl-prev"<?= ($v['lang_first'] ?? 'en') === $l ? ' open' : '' ?>>
         <summary><?= $e($ll) ?></summary>
-        <div class="gl-prev__b" lang="<?= $e($l) ?>" tabindex="0" role="region" aria-label="Vista previa en <?= $e(mb_strtolower($ll)) ?>"><?= ProspectScript::html((string) $v['body_' . $l], $vars) ?></div>
+        <div class="gl-prev__b" lang="<?= $e($l) ?>" tabindex="0" role="region" aria-label="Vista previa en <?= $e(mb_strtolower($ll)) ?>"><?= ProspectScript::html((string) $v['body_' . $l], $vars, $l) ?></div>
       </details>
       <?php endforeach; ?>
     </section>

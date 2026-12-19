@@ -19,7 +19,7 @@ final class ProspectLists
 {
     public const MAX_PER_USER = 20;
     /** Filtros que se guardan en una lista. */
-    private const KEYS = ['tab', 'q', 'us', 'fl', 'or', 'ag', 'mu', 'xu', 'now', 'ph', 'ow'];
+    private const KEYS = ['tab', 'q', 'us', 'fl', 'or', 'gr', 'ag', 'mu', 'xu', 'now', 'ph', 'ow'];
     private const ADMIN_KEYS = ['ph', 'ow'];
 
     private static function staff(array $user): bool
@@ -120,6 +120,9 @@ final class ProspectLists
         }
         if (($f['fl'] ?? '') !== '') {
             $p[] = 'flota ' . implode(', ', array_map(static fn($k) => Prospects::FLEETS[$k] ?? $k, explode(',', (string) $f['fl'])));
+        }
+        if (($f['gr'] ?? '') !== '') {   // fase BH
+            $p[] = 'calificación ' . str_replace(',', ', ', (string) $f['gr']);
         }
         if (($f['or'] ?? '') !== '') {   // fase BG
             $p[] = implode(', ', array_map(static fn($k) => Prospects::SOURCES[$k] ?? $k, explode(',', (string) $f['or'])));

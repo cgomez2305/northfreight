@@ -99,6 +99,40 @@ $pSignals = is_array($pSignals ?? null) ? $pSignals : [];
   </fieldset>
 </form>
 
+<?php /* Fase BH: calificación A/B/C/D y lo aprendido de las llamadas */
+$pLearn = is_array($pLearn ?? null) ? $pLearn : null;
+$gCount = array_column(is_array($pGrades ?? null) ? $pGrades : [], 'n', 'grade');
+$lf = [];
+foreach ((array) ($pLearn['factors'] ?? []) as $dim => $vals) {
+    foreach ((array) $vals as $v => $x) {
+        if ((int) ($x['adj'] ?? 0) !== 0 && isset(\Captacion\Services\ProspectLearn::DIMS[$dim][1][$v])) {
+            $lf[] = [\Captacion\Services\ProspectLearn::DIMS[$dim][1][$v], (float) $x['ratio'], (int) $x['adj'], (int) $x['n']];
+        }
+    }
+}
+usort($lf, static fn($a, $b) => $b[2] <=> $a[2]);
+?>
+<section class="card cfg-card" aria-labelledby="pq-t">
+  <header class="card__h"><h2 class="label" id="pq-t">Calificación de prospectos</h2></header>
+  <div class="card__b">
+    <p class="muted pf-hint">Cada prospecto lleva una calificación de A a D que ordena a quién llamar primero. Suma <b>encaje</b> (flota de 1 a 5, carga general, opera entre estados, correo personal), <b>momento</b> (autoridad nueva o en trámite, reactivación o inspección reciente, pocas millas declaradas) y <b>contacto</b> (dueño, correo, teléfono), y resta <b>riesgo</b> (sacadas de servicio en inspecciones, suspensiones). A desde 65 puntos, B desde 45, C desde 25. Cada ficha explica sus puntos. Es un orden razonado, no una predicción: cuando haya suficientes llamadas, se ajusta con lo que de verdad se interesa.</p>
+    <ul class="pf-counts">
+      <?php foreach (\Captacion\Services\ProspectGrade::GRADES as $g => $gl): ?><li<?= $g === 'A' ? ' class="is-new"' : '' ?>><b><?= $e((int) ($gCount[$g] ?? 0)) ?></b><span><?= $e($gl) ?></span></li><?php endforeach; ?>
+    </ul>
+    <?php if ($pLearn === null || (int) ($pLearn['reached'] ?? 0) === 0): ?>
+      <p class="muted">Lo aprendido de las llamadas: todavía no hay llamadas donde el carrier haya contestado. Hace falta que contesten <?= $e(\Captacion\Services\ProspectLearn::MIN_REACHED) ?> y que al menos <?= $e(\Captacion\Services\ProspectLearn::MIN_POS) ?> se interesen.</p>
+    <?php elseif (empty($pLearn['active'])): ?>
+      <p class="muted">Lo aprendido de las llamadas: contestaron <?= $e((int) $pLearn['reached']) ?> y se interesaron <?= $e((int) $pLearn['pos']) ?>. Empieza a ajustar con <?= $e(\Captacion\Services\ProspectLearn::MIN_REACHED) ?> que contestan y <?= $e(\Captacion\Services\ProspectLearn::MIN_POS) ?> interesados.</p>
+    <?php else: ?>
+      <p>Lo aprendido de <b><?= $e((int) $pLearn['reached']) ?></b> llamadas en las que contestaron (<?= $e(Fmt::pct((float) $pLearn['base'] * 100, 0)) ?> se interesó):</p>
+      <?php if ($lf): ?><ul class="pf-counts"><?php foreach (array_slice($lf, 0, 8) as [$lbl, $ratio, $adj, $n]): ?><li><b><?= $e(($adj > 0 ? '+' : '−') . abs($adj)) ?></b><span><?= $e(mb_strtoupper(mb_substr($lbl, 0, 1)) . mb_substr($lbl, 1)) ?>: <?= $e(number_format($ratio, 1, ',', '.')) ?> veces el promedio (<?= $e($n) ?> contestaron)</span></li><?php endforeach; ?></ul>
+      <?php else: ?><p class="muted">Ningún tipo de carrier se aparta del promedio todavía.</p><?php endif; ?>
+    <?php endif; ?>
+  </div>
+  <footer class="card__f"><span class="muted">Se recalcula sola cada día. Los datos de FMCSA de cada prospecto (dueño, millas, inspecciones, suspensiones) se cruzan cada hora.</span>
+    <form method="post" action="/config/prospects/grade"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button class="btn btn--secondary" type="submit"<?= $locked ? ' disabled' : '' ?>><?= Ui::icon('refresh') ?>Recalcular ahora</button></form></footer>
+</section>
+
 <?php /* Fase AU: llamadas, guion y correos automáticos (cadencia, fase AW) */ ?>
 <form method="post" action="/config/prospects/calls" class="cfg-form" novalidate>
   <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">

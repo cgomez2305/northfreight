@@ -65,6 +65,7 @@ final class Csv
         $t = ['header' => [
             'USDOT', 'MC', 'Razón social', 'DBA', 'Teléfono', 'Correo en FMCSA', 'Estado', 'Ciudad', 'Autoridad concedida', 'Unidades', 'Conductores', 'Carga declarada', 'Estado en la lista',
             'Intentos sin respuesta', 'Último resultado', 'Último intento (' . Fmt::zone() . ')', 'Siguiente intento (' . Fmt::zone() . ')', 'Lead',
+            'Dueño (FMCSA)', 'Calificación', 'Puntuación', 'Origen',   // fase BH (al final: no mueve las columnas de antes)
         ], 'rows' => []];
         foreach ($rows as $r) {
             $t['rows'][] = [
@@ -72,6 +73,7 @@ final class Csv
                 \Captacion\Db::decode($r['cargo']), Prospects::STATUSES[$r['status']] ?? $r['status'], $r['attempts'], $r['last_result'] !== null ? (Prospects::RESULTS[$r['last_result']] ?? $r['last_result']) : '',
                 $r['last_call_at'] !== null ? (Fmt::et((string) $r['last_call_at'])?->format('Y-m-d H:i') ?? '') : '', $r['next_call_at'] !== null ? (Fmt::et((string) $r['next_call_at'])?->format('Y-m-d H:i') ?? '') : '',
                 $r['converted_lead_id'],
+                $r['owner_name'] ?? '', $r['grade'] ?? '', isset($r['grade_score']) ? (int) $r['grade_score'] : '', Prospects::SOURCES[$r['source'] ?? ''] ?? ($r['source'] ?? ''),
             ];
         }
         return $t;

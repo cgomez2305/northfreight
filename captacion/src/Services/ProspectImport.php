@@ -39,7 +39,7 @@ final class ProspectImport
         'cargo' => 'Carga fuera del filtro', 'cap' => 'Tope diario alcanzado',
     ];
     private const CENSUS_FIELDS = ['dot_number', 'legal_name', 'dba_name', 'phone', 'email_address', 'phy_city', 'phy_state', 'phy_country', 'add_date', 'status_code', 'carrier_operation',
-        'power_units', 'truck_units', 'total_drivers', 'classdef', 'hm_ind'];
+        'power_units', 'truck_units', 'total_drivers', 'classdef', 'hm_ind', 'company_officer_1', 'mcs150_mileage', 'mcs150_mileage_year'];   // fase BH: dueño y millas
 
     public static function etDate(int $ts): string
     {
@@ -308,6 +308,7 @@ final class ProspectImport
                 }
                 throw $e;
             }
+            ProspectGrade::regrade([$newId]);   // fase BH: calificación provisional; el cron la completa con inspecciones y suspensiones
             $prospPhone[$phone ?? ''] = true;
             ProspectAutoMail::queue($newId, 0, 'intro');   // fase AW: correo de presentación (si está encendido y tiene correo; nunca lanza)
             $listedToday++;
@@ -388,12 +389,15 @@ final class ProspectImport
         $added = (string) ($cr['add_date'] ?? '');
         return [
             'usdot' => $g['usdot'], 'mc_number' => $g['docket'] !== '' ? $g['docket'] : null, 'legal_name' => $clean($cr['legal_name'] ?? '', 190), 'dba' => $clean($cr['dba_name'] ?? '', 190),
+            'owner_name' => ProspectGrade::ownerName($cr['company_officer_1'] ?? ''),
             'phone' => $phone, 'email' => $email, 'state' => strtoupper(trim((string) $cr['phy_state'])), 'city' => $city, 'authority_granted_at' => $granted, 'signal_at' => $ymd($g['signal'] ?? null),
             'fleet_size' => $units, 'drivers' => $drivers, 'cargo' => $cargo ?: null, 'completeness' => $score,
             'fmcsa_data' => array_filter([
                 'census_status' => $clean($cr['status_code'] ?? '', 2), 'census_added_at' => preg_match('/^\d{8}$/', $added) === 1 ? substr($added, 0, 4) . '-' . substr($added, 4, 2) . '-' . substr($added, 6, 2) : null,
                 'carrier_operation' => $clean($cr['carrier_operation'] ?? '', 2), 'classdef' => $clean($cr['classdef'] ?? '', 120), 'hazmat' => $clean($cr['hm_ind'] ?? '', 2),
                 'truck_units' => isset($cr['truck_units']) && is_numeric($cr['truck_units']) ? (int) $cr['truck_units'] : null, 'grants_dataset' => self::GRANTS_DATASET, 'census_dataset' => self::CENSUS_DATASET,
+                'mileage' => isset($cr['mcs150_mileage']) && is_numeric($cr['mcs150_mileage']) ? (int) $cr['mcs150_mileage'] : null,
+                'mileage_year' => isset($cr['mcs150_mileage_year']) && is_numeric($cr['mcs150_mileage_year']) ? (int) $cr['mcs150_mileage_year'] : null,
             ], static fn($v) => $v !== null),
             'source' => $source, 'status' => 'to_call', 'attempts' => 0, 'listed_on' => $today, 'created_at' => Clock::now(), 'updated_at' => Clock::now(),
         ];

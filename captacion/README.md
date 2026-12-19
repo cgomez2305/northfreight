@@ -1593,3 +1593,49 @@ Carlos: «necesitamos más lugares que nos proporcionen información fresca para
 
 **Riesgos y pendientes:** las mismas reglas de las llamadas en frío (`docs/prospeccion-en-frio.md`): son teléfonos de empresa publicados por FMCSA, llamadas manuales, nada de marcadores. Sin probar todavía con volumen real en producción (el primer día dirá cuántas entran tras los filtros).
 - Corregido de paso: la prueba `58` fallaba de noche (hora del este) porque el botón «Llamar con la app» solo sale en horario del prospecto y su estado de prueba (Texas) ya estaba fuera de horario; ahora la prueba le pone un estado donde sea de día al correr.
+
+## 44. Calificación A/B/C/D de prospectos, dueño y aprendizaje de las llamadas (fase BH, 2026-12-19)
+
+Carlos: «¿podrías darles una calificación cruzando datos…? La idea es poder captar clientes en frío». Cada prospecto lleva ahora una **calificación de A a D** (puntuación de 0 a 100) que ordena a quién llamar primero, con cada punto explicado en la ficha, y el **nombre del dueño** según FMCSA para abrir la llamada por su nombre.
+
+**De dónde salen los datos** (todo de FMCSA, datos abiertos, probados contra la API real el 2026-12-19):
+- Censo (`az4n-8mr2`): `company_officer_1` (dueño o responsable: estaba en 24 de 24 carriers reales de prueba), `mcs150_mileage` y su año (millas declaradas), `carrier_operation` (A = entre estados; B y C = solo dentro de su estado). La búsqueda diaria ya los pide al entrar cada prospecto.
+- Inspecciones de 12 meses (`fx4q-ay7w`): cuántas y en cuántas lo sacaron de servicio (`oos_total` distinto de `'0'`; en la API es texto). Una consulta agrupada por lote.
+- Historial de autoridad (`yu5v-wbh6`): cuántas veces fue suspendida (razón con «Suspension»). Una consulta agrupada por lote.
+- `ProspectGrade::enrich` cruza los prospectos con `enriched_at` NULL en lotes de 50 (3 consultas por lote), hasta 300 por hora, desde el cron de FMCSA. Los prospectos que ya existían se completan solos en las primeras horas tras desplegar.
+
+**Puntos** (`src/Services/ProspectGrade.php`):
+
+| Grupo | Señal | Puntos |
+|---|---|---|
+| Encaje | Flota de 1 a 5 / de 6 a 10 | +15 / +8 |
+| | Carga general declarada (dry van y Amazon Relay) | +10 |
+| | Opera entre estados / solo dentro de su estado | +10 / −10 |
+| | Correo personal (Gmail, Yahoo…) | +5 |
+| Momento | Solicitud en trámite o autoridad de 90 días o menos / 180 / 365 | +15 / +10 / +5 |
+| | Reactivación o inspección de 14 días o menos | +10 |
+| | Declara 10.000 millas al año o menos (dato de este año o el anterior), con autoridad concedida de un año o menos | +10 |
+| Contacto | Dueño, correo, teléfono | +5 cada uno |
+| Riesgo | Sacado de servicio en 30 % o más de 2 o más inspecciones (12 meses) / alguna sacada | −15 / −5 |
+| | Autoridad suspendida 2 o más veces | −10 |
+| Aprendido | Según las llamadas del equipo (abajo) | −15 a +15 |
+
+A desde 65, B desde 45, C desde 25, D por debajo. «Pocas millas» es un indicio (puede estar parado buscando cargas), no un hecho: hay carriers que no actualizan ese dato; por eso no cuenta con datos de hace más de un año ni en una solicitud en trámite (todavía no puede rodar).
+
+**Aprendizaje** (`src/Services/ProspectLearn.php`): con las llamadas registradas se mide, por tipo de carrier (flota, carga, operación, correo, antigüedad, pocas millas, origen, idioma), qué parte de los que contestaron terminó «Interesado», comparado con el promedio. Se activa con 60 que contestaron y 5 interesados; cada tipo necesita 12 que contestaron, se suaviza hacia el promedio (como si tuviera 20 llamadas promedio más), mueve de −8 a +8 y el total de −15 a +15. La ficha lo dice: «Según tus llamadas: flota de 1 a 5 se interesa 2,1 veces el promedio». Estadística simple y transparente, no una caja negra. Se recalcula una vez al día (cron) o con «Recalcular ahora» en Configuración.
+
+**En el panel:**
+- Fila: «Calificación A» bajo el estado. Ficha: «Pregunta por Nelson Jimenez» (dueño o responsable según FMCSA) y un bloque «Calificación A · 78 de 100» con lo que suma y resta (y «provisional» hasta que se cruzan inspecciones y suspensiones).
+- Prioridad: con calificación, su parte fija (flota, autoridad, señal, carga, correo) es el 70 % de la puntuación; siguen sumando aparte respondió un correo, hizo clic, pidió hora y seguimientos, y restando los intentos. Una A de 65 o más llega a «Prioridad alta».
+- Filtro «Calificación» en Prospectos (también en listas guardadas, exportación y Modo llamada de una lista).
+- Guion: variable nueva `{dueño}`; el de fábrica abre con «Hi, am I speaking with {dueño}?» / «Hola, ¿hablo con {dueño}?». Sin nombre conocido dice «the owner of …» o «el dueño de …» en el idioma del guion. Los guiones guardados por el equipo no cambian: si quieren el nombre, añaden `{dueño}`.
+- Configuración > Prospectos > «Calificación de prospectos»: cuántos hay de cada letra, el estado del aprendizaje y lo aprendido, y «Recalcular ahora».
+- Reportes > captación saliente: «Por calificación» (llamados, contestaron, interesados y pasados a lead por letra): sirve para comprobar si la calificación acierta.
+- Exportación de prospectos: columnas nuevas al final (Dueño, Calificación, Puntuación, Origen) y la hoja de resumen agrupa por calificación.
+- Guía de uso al día.
+
+**Migración** `026_calificacion_prospectos.sql`: `owner_name`, `grade`, `grade_score`, `grade_factors`, `enriched_at` e índices. Sin variables ni crons nuevos (todo en `cron/fmcsa_daily.php`).
+
+**Pruebas:** `62_calificacion` (36 casos: dueño, cálculo y cortes, riesgo, millas, enriquecimiento con FMCSA simulado, prioridad, filtro, guion, reportes, exportación, aprendizaje con 80 llamadas y topes, panel). `23` cuenta las 3 consultas nuevas del cruce; `61` comprueba que la inspección reciente suma en la calificación. Prueba real en la demo: 24 carriers de las fuentes nuevas cruzados en 1,2 s; 9 A, 13 B, 2 C.
+
+**Honestidad:** al principio la calificación es una regla razonada (encaje con lo que NorthStar vende), no una predicción comprobada; Reportes «Por calificación» y el aprendizaje dirán si acierta. Pendiente: revisar los cortes y pesos con los primeros resultados reales.

@@ -86,6 +86,7 @@ final class ConfigController extends Responder
             'prospects/save'      => self::prospectsSave($user),
             'prospects/window'    => self::prospectsWindow($user),
             'prospects/sources'   => self::prospectsSources($user),   // fase BG: otras fuentes de FMCSA
+            'prospects/grade'     => self::prospectsGrade($user),   // fase BH: recalcular lo aprendido y las calificaciones
             'prospects/calls'     => self::prospectsCalls($user),   // fase AU
             'prospects/script'    => self::prospectsScript($user),
             'prospects/dialer'    => self::dialerSave($user),   // fase BD: apps de llamadas
@@ -171,7 +172,7 @@ final class ConfigController extends Responder
                 'steps' => N8nBridge::STEP_LABELS, 'profiles' => Catalog::PROFILES, 'urls' => ['meta' => Webhook::url('meta'), 'calcom' => Webhook::url('calcom'), 'twilio' => Webhook::url('twilio'), 'n8n' => Webhook::url('n8n')]],
             'reglas'        => ReglasController::tabVars(),
             'prospectos'    => [
-                'pc' => ProspectConfig::get(), 'pSignals' => \Captacion\Services\ProspectSignals::state(), 'pRun' => ProspectImport::state(), 'pComplete' => ProspectImport::completeUntil(), 'pCron' => Settings::get('cron.prospects'),
+                'pc' => ProspectConfig::get(), 'pLearn' => \Captacion\Services\ProspectLearn::state(), 'pGrades' => \Captacion\Db::all('SELECT grade, COUNT(*) n FROM prospects_fmcsa WHERE grade IS NOT NULL AND status NOT IN (\'dnc\') GROUP BY grade'), 'pSignals' => \Captacion\Services\ProspectSignals::state(), 'pRun' => ProspectImport::state(), 'pComplete' => ProspectImport::completeUntil(), 'pCron' => Settings::get('cron.prospects'),
                 'pSocrata' => Integrations::last('socrata'), 'pToken' => (new \Captacion\Services\SocrataClient())->hasToken(), 'pForm' => null,
                 'pScript' => \Captacion\Services\ProspectScript::get(), 'pAuto' => array_map(static fn($k) => \Captacion\Services\ProspectAutoMail::settings($k), array_combine($ak = array_keys(\Captacion\Services\ProspectAutoMail::KINDS), $ak)),
                 'pAutoStats' => array_map(static fn($k) => \Captacion\Services\ProspectAutoMail::stats($now, $k), array_combine($ak, $ak)),
@@ -448,6 +449,17 @@ final class ConfigController extends Responder
         Settings::set('prospects.config', $after);
         $changed = ActivityLog::settingsChange((int) $user['id'], 'prospects', $before, $after);
         self::flash(true, $changed ? 'Fuentes guardadas. Se aplican en la próxima búsqueda diaria (6:00 a. m. de Nueva York).' : 'No había cambios que guardar.');
+        self::redirect($back);
+    }
+
+    /** Fase BH: recalcula ya lo aprendido de las llamadas y todas las calificaciones (el cron lo hace solo una vez al día). */
+    private static function prospectsGrade(array $user): never
+    {
+        $back = self::guardPost('prospectos', false, '#pq-t');
+        $m = \Captacion\Services\ProspectLearn::compute();
+        $n = \Captacion\Services\ProspectGrade::regrade();
+        ActivityLog::record('prospects_regrade', (int) $user['id'], 'prospects', null, ['rows' => $n, 'learn_active' => $m['active'], 'reached' => $m['reached']]);
+        self::flash(true, 'Calificaciones recalculadas: ' . $n . ' prospectos.' . ($m['active'] ? ' Ya incluyen lo aprendido de las llamadas.' : ''));
         self::redirect($back);
     }
 

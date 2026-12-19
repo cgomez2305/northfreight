@@ -23,7 +23,7 @@ ob_start();
               <?php foreach (ProspectScript::LANGS as $l => $ll): ?><button class="seg__i<?= $sl === $l ? ' is-on' : '' ?>" type="button" data-lang="<?= $e($l) ?>" aria-pressed="<?= $sl === $l ? 'true' : 'false' ?>"><?= $e($ll) ?></button><?php endforeach; ?>
             </div>
             <?php foreach (ProspectScript::LANGS as $l => $ll): ?>
-              <div class="pc__sc<?= $sl === $l ? ' is-on' : '' ?>" data-sc="<?= $e($l) ?>" lang="<?= $e($l) ?>" tabindex="0" role="region" aria-label="Guion en <?= $e(['en' => 'inglés', 'es' => 'español'][$l] ?? $l) ?>"><?= ProspectScript::html($script[$l], $sv) ?></div>
+              <div class="pc__sc<?= $sl === $l ? ' is-on' : '' ?>" data-sc="<?= $e($l) ?>" lang="<?= $e($l) ?>" tabindex="0" role="region" aria-label="Guion en <?= $e(['en' => 'inglés', 'es' => 'español'][$l] ?? $l) ?>"><?= ProspectScript::html($script[$l], $sv, $l) ?></div>
             <?php endforeach; ?>
           </details>
 <?php $scriptHtml = (string) ob_get_clean(); if (!$open) { $scriptHtml = ''; } ?>
@@ -106,7 +106,14 @@ ob_start();
 
         <aside class="pr__side" aria-label="Datos de <?= $e($name) ?>">
           <?php if ($mode === 'call') { echo $scriptHtml; } ?>
-          <?php if ($open && $prio['why']): ?>
+          <?php if (trim((string) ($r['owner_name'] ?? '')) !== ''): ?>
+          <div class="pc__why"><p class="pc__wt">Pregunta por <?= $e($r['owner_name']) ?></p><p class="muted">Dueño o responsable según FMCSA.</p></div>
+          <?php endif; ?>
+          <?php $hasGrade = isset(\Captacion\Services\ProspectGrade::GRADES[(string) ($r['grade'] ?? '')]); if ($hasGrade): $gf = is_array($r['grade_factors'] ?? null) ? $r['grade_factors'] : (\Captacion\Db::decode($r['grade_factors'] ?? null) ?: []); $dyn = array_values(array_filter($prio['why'], static fn(string $w): bool => !str_starts_with($w, 'Calificación '))); ?>
+          <div class="pc__why"><p class="pc__wt"><i class="dot dot--<?= $e(['A' => 'high', 'B' => 'mid'][$r['grade']] ?? 'low') ?>"></i>Calificación <?= $e($r['grade']) ?> · <?= $e((int) $r['grade_score']) ?> de 100<?= $open && $prio['level'] === 'high' ? ' · prioridad alta' : '' ?><?= $r['enriched_at'] === null ? ' (provisional)' : '' ?></p>
+            <?php if ($open && $dyn): ?><p class="muted"><?= $e(implode(' · ', $dyn)) ?></p><?php endif; ?>
+            <p class="muted"><?php foreach ($gf as $i => [$gl, $gp]): ?><?= $i > 0 ? '<br>' : '' ?><?= $e(($gp > 0 ? '+' : '−') . abs((int) $gp)) ?> <?= $e($gl) ?><?php endforeach; ?></p></div>
+          <?php elseif ($open && $prio['why']): ?>
           <div class="pc__why"><p class="pc__wt"><i class="dot dot--<?= $e($prio['level']) ?>"></i><?= $e($prio['label']) ?></p><p class="muted"><?= $e(implode(' · ', $prio['why'])) ?></p></div>
           <?php endif; ?>
           <dl class="pc__d">

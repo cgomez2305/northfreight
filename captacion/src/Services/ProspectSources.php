@@ -110,6 +110,7 @@ final class ProspectSources
             }
             throw $e;
         }
+        ProspectGrade::regrade([(int) $id]);   // fase BH: calificación provisional (el cron la completa con inspecciones y suspensiones)
         Db::insert('prospect_calls', ['prospect_id' => $id, 'user_id' => $userId, 'result' => 'added', 'note' => $origin !== '' ? 'Origen: ' . $origin : null, 'attempt_no' => 0, 'created_at' => Clock::now()]);
         ActivityLog::record('prospect_add', $userId, 'prospect', $id, ['source' => $row['source'], 'has_origin' => $origin !== '']);
         ProspectAutoMail::queue((int) $id, $userId, 'intro');   // fase AW (los CSV no: listas de origen desconocido dañan la reputación del dominio)
@@ -196,7 +197,7 @@ final class ProspectSources
                 'completeness' => ($phone !== null ? 2 : 0) + ($email !== null ? 1 : 0) + 1, 'source' => 'csv', 'status' => 'to_call', 'attempts' => 0, 'listed_on' => $today, 'created_at' => Clock::now(), 'updated_at' => Clock::now(),
             ];
             try {
-                Db::insert('prospects_fmcsa', $row);
+                ProspectGrade::regrade([(int) Db::insert('prospects_fmcsa', $row)]);   // fase BH
                 $c['added']++;
             } catch (\PDOException $e) {
                 if ((string) $e->getCode() !== '23000') {

@@ -160,6 +160,7 @@ final class Prospects
             'tab' => isset(self::TABS[$tab]) ? $tab : 'today', 'q' => $s('q', 100), 'us' => LeadQuery::multi($in['us'] ?? null, static fn(string $v): ?string => isset(UsStates::NAMES[strtoupper($v)]) ? strtoupper($v) : null),
             'fl' => LeadQuery::multi($in['fl'] ?? null, static fn(string $v): ?string => isset(self::FLEETS[$v]) ? $v : null),
             'or' => LeadQuery::multi($in['or'] ?? null, static fn(string $v): ?string => isset(self::SOURCES[$v]) ? $v : null),   // fase BG: origen del prospecto
+            'gr' => LeadQuery::multi($in['gr'] ?? null, static fn(string $v): ?string => isset(ProspectGrade::GRADES[strtoupper($v)]) ? strtoupper($v) : null),   // fase BH: calificación
             'ag' => isset(self::AGES[$ag]) ? $ag : 0, 'ph' => $s('ph', 4) === 'mail' ? 'mail' : '', 'now' => $s('now', 1) === '1' ? '1' : '',
             'ow' => preg_match('/^(none|[1-9]\d{0,9})$/', $s('ow', 10)) === 1 ? $s('ow', 10) : '',   // fase BC: agente asignado (none = bolsa general); solo administradores
             'mu' => preg_match('/^\d{1,4}$/', $s('mu', 4)) === 1 && (int) $s('mu', 4) > 0 ? (int) $s('mu', 4) : 0,   // fase BD: unidades mínimas (p. ej. 6 = más de 5)
@@ -237,6 +238,11 @@ final class Prospects
             if ($fl) {
                 $w[] = '(' . implode(' OR ', $fl) . ')';
             }
+        }
+        if (($f['gr'] ?? '') !== '') {   // fase BH: una o varias calificaciones
+            $gr = LeadQuery::vals($f, 'gr');
+            $w[] = 'p.grade IN (' . implode(',', array_fill(0, count($gr), '?')) . ')';
+            $params = array_merge($params, $gr);
         }
         if (($f['or'] ?? '') !== '') {   // fase BG: una o varias fuentes
             $or = LeadQuery::vals($f, 'or');
@@ -354,6 +360,7 @@ final class Prospects
      * pidió que lo llamaran a una hora que ya llegó (+25), seguimiento de «Conversó» o «Interesado» que toca (+20), flota de 1 a 5 (+12) o de 6 a 10 (+8), autoridad de
      * 30 días o menos (+15), 90 (+10) o 180 (+5), señal reciente de las otras fuentes (fase BG: solicitud, reactivación o inspección de 14 días o menos +15, de 30 +8),
      * carga general declarada (encaja con dry van y Relay, +10), tiene correo (+3) y −4 por cada intento sin respuesta.
+     * Fase BH: si el prospecto ya tiene calificación (ProspectGrade), esa parte fija (flota, autoridad, señal, carga, correo) se sustituye por el 70 % de su puntuación (una A de 65 o más llega a «Prioridad alta»).
      * Es un orden de trabajo, no una predicción: no usa nada que FMCSA no publique o que el equipo no haya registrado.
      * @return array{0:string,1:list<mixed>}
      */
@@ -364,10 +371,12 @@ final class Prospects
         $sql = '(50 * ' . self::REPLIED_NEW . ' + 30 * ' . self::CLICKED_NEW . "
             + 25 * (p.callback_exact = 1 AND p.next_call_at IS NOT NULL AND p.next_call_at <= ?)
             + 20 * (p.status IN ('talked', 'interested') AND p.next_call_at IS NOT NULL AND p.next_call_at <= ?)
-            + CASE WHEN p.fleet_size BETWEEN 1 AND 5 THEN 12 WHEN p.fleet_size BETWEEN 6 AND 10 THEN 8 ELSE 0 END
-            + CASE WHEN p.authority_granted_at >= ? THEN 15 WHEN p.authority_granted_at >= ? THEN 10 WHEN p.authority_granted_at >= ? THEN 5 ELSE 0 END
-            + CASE WHEN p.signal_at >= ? THEN 15 WHEN p.signal_at >= ? THEN 8 ELSE 0 END
-            + 10 * COALESCE(JSON_CONTAINS(p.cargo, '\"genfreight\"'), 0) + 3 * (p.email IS NOT NULL) - 4 * p.attempts)";
+            + CASE WHEN p.grade_score IS NOT NULL THEN ROUND(p.grade_score * 0.7) ELSE (
+                CASE WHEN p.fleet_size BETWEEN 1 AND 5 THEN 12 WHEN p.fleet_size BETWEEN 6 AND 10 THEN 8 ELSE 0 END
+                + CASE WHEN p.authority_granted_at >= ? THEN 15 WHEN p.authority_granted_at >= ? THEN 10 WHEN p.authority_granted_at >= ? THEN 5 ELSE 0 END
+                + CASE WHEN p.signal_at >= ? THEN 15 WHEN p.signal_at >= ? THEN 8 ELSE 0 END
+                + 10 * COALESCE(JSON_CONTAINS(p.cargo, '\"genfreight\"'), 0) + 3 * (p.email IS NOT NULL)) END
+            - 4 * p.attempts)";
         return [$sql, [$at, $at, $day(30), $day(90), $day(180), $day(14), $day(30)]];
     }
 
@@ -388,6 +397,11 @@ final class Prospects
             $why[] = 'Seguimiento que toca hoy';
         }
         $fl = $r['fleet_size'] !== null ? (int) $r['fleet_size'] : 0;
+        if (isset(ProspectGrade::GRADES[(string) ($r['grade'] ?? '')])) {   // fase BH: la calificación resume flota, autoridad, señal, carga y correo
+            $why[] = 'Calificación ' . $r['grade'] . ' (' . (int) $r['grade_score'] . ' de 100)';
+            $fl = 0;
+            $r = ['authority_granted_at' => null, 'cargo' => [], 'source' => ''] + $r;
+        }
         if ($fl >= 1 && $fl <= 10) {
             $why[] = $fl <= 5 ? 'Flota de 1 a 5' : 'Flota de 6 a 10';
         }

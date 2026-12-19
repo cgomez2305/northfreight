@@ -216,12 +216,14 @@ return static function (array $ctx): void {
     $j = json_decode(trim($r['out']), true);
     T::ok($r['code'] === 0 && ($j['status'] ?? '') === 'ran' && ($j['finished'] ?? false) === true && ($j['counters']['new'] ?? 0) === 10, 'cron: a las 6:10 a. m. ET corre y deja 10 prospectos (salida ' . trim($r['out']) . ')');
     $reqs = Infra::readLog($mockLog);
-    T::ok(count($reqs) === 2 && $reqs[0]['token'] === 'app-token-xyz' && str_contains($reqs[0]['uri'], '/resource/yu5v-wbh6.json') && str_contains($reqs[1]['uri'], '/resource/az4n-8mr2.json'), '  dos peticiones, con la cabecera X-App-Token y los datasets correctos');
+    T::ok(count($reqs) === 5 && $reqs[0]['token'] === 'app-token-xyz' && str_contains($reqs[0]['uri'], '/resource/yu5v-wbh6.json') && str_contains($reqs[1]['uri'], '/resource/az4n-8mr2.json')
+        && str_contains($reqs[2]['uri'], '/resource/az4n-8mr2.json') && str_contains($reqs[3]['uri'], '/resource/fx4q-ay7w.json') && str_contains($reqs[4]['uri'], '/resource/yu5v-wbh6.json'),
+        '  dos peticiones de la búsqueda y tres para cruzar los 10 nuevos (dueño, inspecciones, suspensiones; fase BH), con la cabecera X-App-Token y los datasets correctos');
     T::ok(!str_contains(implode("\n", array_column($reqs, 'uri')), 'app-token-xyz'), '  el token no viaja en la URL');
     $cm = Settings::get('cron.prospects');
     T::ok(is_array($cm) && $cm['status'] === 'ran' && $cm['finished'] === true, '  deja la marca cron.prospects para la tarjeta de estado y la campana');
     $r = $cron(['--now=2026-11-05T07:10']);
-    T::ok(($j2 = json_decode(trim($r['out']), true)) && $j2['status'] === 'done' && count(Infra::readLog($mockLog)) === 2, 'cron: a las 7:10 del mismo día no vuelve a consultar (idempotente)');
+    T::ok(($j2 = json_decode(trim($r['out']), true)) && $j2['status'] === 'done' && count(Infra::readLog($mockLog)) === 5, 'cron: a las 7:10 del mismo día no vuelve a consultar (idempotente)');
     $r = $cron(['--now=2026-11-06T09:00']);
     $j3 = json_decode(trim($r['out']), true);
     T::ok(($j3['status'] ?? '') === 'ran' && ($j3['counters']['new'] ?? -1) === 0 && ($j3['counters']['known'] ?? 0) === 10 && (int) Db::value('SELECT COUNT(*) FROM prospects_fmcsa') === 10, 'cron: al día siguiente (recuperando tarde, a las 9:00) reconoce los 10 y no duplica nada');

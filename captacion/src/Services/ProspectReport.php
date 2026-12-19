@@ -65,6 +65,7 @@ final class ProspectReport
             'fleet' => "CASE WHEN p.fleet_size IS NULL THEN '?' WHEN p.fleet_size <= 1 THEN '1' WHEN p.fleet_size <= 5 THEN '2-5' ELSE '6+' END",
             'lang' => "CASE WHEN p.lang IN ('en', 'es') THEN p.lang ELSE '?' END",
             'source' => "COALESCE(NULLIF(p.source, ''), 'socrata')",
+            'grade' => "COALESCE(p.grade, '?')",   // fase BH: ¿la calificación acierta? (interesados por letra)
             'age' => 'CASE WHEN p.authority_granted_at IS NULL THEN \'?\' WHEN p.authority_granted_at >= ? THEN \'3\' WHEN p.authority_granted_at >= ? THEN \'6\' WHEN p.authority_granted_at >= ? THEN \'12\' ELSE \'+\' END',
             default => "COALESCE(NULLIF(p.state, ''), '?')",
         };
@@ -83,7 +84,7 @@ final class ProspectReport
             $params
         );
         $labels = match ($dim) {
-            'fleet' => self::FLEET_BUCKETS, 'age' => self::AGE_BUCKETS, 'lang' => self::LANG_BUCKETS, 'source' => Prospects::SOURCES, default => [],
+            'fleet' => self::FLEET_BUCKETS, 'age' => self::AGE_BUCKETS, 'lang' => self::LANG_BUCKETS, 'source' => Prospects::SOURCES, 'grade' => ProspectGrade::GRADES, default => [],
         };
         $out = [];
         foreach ($rows as $r) {

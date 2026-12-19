@@ -23,7 +23,7 @@ use Captacion\Services\ProspectScripts;
 final class GuionesController extends Responder
 {
     /** Prospecto de ejemplo para la vista previa (no es un dato real). */
-    public const SAMPLE = ['legal_name' => 'LONE STAR HAULING LLC', 'city' => 'DALLAS', 'state' => 'TX', 'fleet_size' => 6, 'mc_number' => 'MC-1234567'];
+    public const SAMPLE = ['legal_name' => 'LONE STAR HAULING LLC', 'city' => 'DALLAS', 'state' => 'TX', 'fleet_size' => 6, 'mc_number' => 'MC-1234567', 'owner_name' => 'Luis Ramírez'];
 
     public static function route(?string $a, ?string $b): never
     {
