@@ -87,6 +87,10 @@ details[open] > summary > .blog-plus { transform: rotate(45deg); }
 .blog-prose ul { margin: 0 0 20px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
 .blog-prose li { position: relative; padding-left: 26px; font-size: 18px; line-height: 1.7; color: var(--text-2); }
 .blog-prose li::before { content: ''; position: absolute; left: 2px; top: .72em; width: 7px; height: 7px; background: var(--cyan); border-radius: 50%; }
+.blog-prose ol { margin: 0 0 20px; padding-left: 26px; list-style: decimal; }
+.blog-prose ol li { padding-left: 6px; margin-bottom: 10px; }
+.blog-prose ol li::before { content: none; }
+.blog-prose ol li::marker { color: var(--cyan-light); font-weight: 600; }
 .blog-prose strong { color: var(--text); }
 .blog-prose p a, .blog-prose li a { font-weight: 500; }
 .blog-takeaways { border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--panel); padding: clamp(20px, 3vw, 30px); }

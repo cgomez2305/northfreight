@@ -47,12 +47,14 @@ return [
         'excerpt'  => 'Authority, SCAC code, insurance, equipment and the steps to get approved on Amazon Relay.',
         'date'     => '{{ph:Publish date}}',
         'published' => '2026-11-05',   // fecha elegida por Carlos (2026-11-23: «fechas random no es problema»); cambiar aquí cuando haya una real
-        'modified' => '2026-11-02',
+        'modified' => '2026-12-28',
         'featured' => false,
         'type'     => 'article',
         'lead'     => 'Before you can book a single Amazon Relay load, your company has to be approved. This is what Relay looks for, in plain language, and how to prepare your application.',
         'toc'      => [
             'Who can sign up',
+            'Does Amazon Relay accept new authority?',
+            'Safety record',
             'Insurance',
             'Equipment and technology',
             'The approval steps',

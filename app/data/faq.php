@@ -246,7 +246,7 @@ return [
         ],
         [
             'q' => 'Can you help a new Relay carrier?',
-            'a' => 'Yes. We work with newly issued MC authorities. Amazon decides who is approved on Relay, so we agree on scope and next steps with you before we start.',
+            'a' => 'Yes. We work with newly issued MC authorities. Amazon decides who is approved and asks for 180 days of active authority before you haul Relay loads, so we agree on scope and next steps with you before we start.',
         ],
         [
             'q' => 'Do you also dispatch non-Relay loads?',
@@ -371,12 +371,28 @@ return [
     ],
     'post-amazon-relay-requirements' => [
         [
+            'q' => 'What insurance do I need for Amazon Relay?',
+            'a' => 'Amazon lists at least $1,000,000 per occurrence in auto liability with $50,000 of trailer replacement coverage, $1,000,000 per occurrence and $2,000,000 aggregate in general liability, $100,000 in cargo, workers\' compensation and $100,000 in employer\'s liability. Confirm the current list on relay.amazon.com.',
+        ],
+        [
+            'q' => 'Does Amazon Relay require cargo insurance?',
+            'a' => 'Yes. Amazon lists at least $100,000 in cargo insurance for U.S. carriers.',
+        ],
+        [
+            'q' => 'What are the insurance requirements for box trucks on Amazon Relay?',
+            'a' => 'The official Relay FAQ does not publish separate minimums for box trucks. Amazon\'s insurance guide mentions the $50,000 in trailer interchange coverage for semis only, so confirm with Amazon how it applies to a box truck.',
+        ],
+        [
+            'q' => 'How old does my MC need to be for Amazon Relay?',
+            'a' => 'Amazon asks for 180 days of active authority before you haul Relay loads. You can apply before that.',
+        ],
+        [
             'q' => 'Do I need my own trailer for Amazon Relay?',
             'a' => 'It depends on the load. Check the load details inside Relay and the current requirements on relay.amazon.com before you book.',
         ],
         [
             'q' => 'How long does Amazon Relay approval take?',
-            'a' => 'It varies, and Amazon decides. Having your FMCSA and insurance information consistent and ready helps.',
+            'a' => 'Amazon says it usually approves or rejects applications within 1 to 3 weeks. Having your FMCSA and insurance information consistent and ready helps.',
         ],
         [
             'q' => 'Can a dispatcher manage my Relay account?',

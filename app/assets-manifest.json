@@ -4,8 +4,8 @@
     "css": {
         "blog-motion": {
             "file": "css/dist/blog-motion.css",
-            "hash": "73f674f1e9",
-            "bytes": 85380,
+            "hash": "8233c6d993",
+            "bytes": 85607,
             "sources": [
                 {
                     "path": "css/fonts.css",
@@ -29,8 +29,8 @@
                 },
                 {
                     "path": "css/pages/blog.css",
-                    "size": 11821,
-                    "crc32": "24bcaef3"
+                    "size": 12080,
+                    "crc32": "d0c8f6c1"
                 },
                 {
                     "path": "css/motion.css",
