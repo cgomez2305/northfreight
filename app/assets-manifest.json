@@ -78,8 +78,8 @@
         },
         "company-motion": {
             "file": "css/dist/company-motion.css",
-            "hash": "e7f2d5e099",
-            "bytes": 86350,
+            "hash": "f0de426249",
+            "bytes": 86693,
             "sources": [
                 {
                     "path": "css/fonts.css",
@@ -103,8 +103,8 @@
                 },
                 {
                     "path": "css/pages/company.css",
-                    "size": 12967,
-                    "crc32": "a3105453"
+                    "size": 13358,
+                    "crc32": "b1e4560e"
                 },
                 {
                     "path": "css/motion.css",

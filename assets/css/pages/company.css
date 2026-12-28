@@ -104,6 +104,10 @@ a.card.card--dark.co-res:hover .card__code { color: var(--cyan-light); }
 .co-form__note { font-size: 12px; line-height: 1.5; color: var(--text-2); }
 .co-form__note strong { color: var(--text); }
 .co-form__note a { font-weight: 700; }
+.co-form__lead { font-size: 16px; line-height: 1.55; color: var(--text-2); }
+.co-optin { border-top: 1px solid var(--hairline); padding-top: 8px; }
+.co-optin summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 15px; font-weight: 600; color: var(--cyan-light); }
+.co-optin__form { display: flex; flex-direction: column; gap: 16px; padding-top: 12px; }
 .co-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .co-flash { padding: 12px 14px; background: var(--panel); border: 1px solid var(--hairline-strong); color: var(--text); font-size: 15px; line-height: 1.5; border-radius: var(--r-tile); }
 .co-flash:empty { display: none; }

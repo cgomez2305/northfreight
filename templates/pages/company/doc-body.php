@@ -3,7 +3,7 @@
  * Cuerpo compartido de doc-bol y doc-agreement (tras el hero): What's inside + formulario de descarga,
  * How to use it (4 pasos), FAQ en líneas + tarjetas relacionadas.
  * Espera $doc = [inside[[strong,resto]], form_title, formats[[valor,etiqueta]], submit, notice,
- *                steps_title, steps[[título,texto]], (FAQ: route_faq_items($route), de app/data/faq.php), related[rc…], after_form y after_steps (HTML opcional de la página)] y $route. Datos del cliente: nada inventado.
+ *                steps_title, steps[[título,texto]], (FAQ: route_faq_items($route), de app/data/faq.php), related[rc…], direct (opcional: [[ruta,etiqueta],…] = descarga directa sin formulario), after_form y after_steps (HTML opcional de la página)] y $route. Datos del cliente: nada inventado.
  */
 $action = url((string) $route['path']);
 $flashMsg = '';
@@ -30,6 +30,31 @@ $csrf = function_exists('csrf_token') ? (string) csrf_token() : '';
         </ul>
       </div>
       <div class="co-doc__side">
+        <?php if (!empty($doc['direct'])): /* descarga directa (fase BJ): botones sin formulario; el correo es opcional y va plegado */ ?>
+        <div class="co-form" id="doc-download">
+          <span class="co-form__eyebrow t-meta">Free download</span>
+          <p class="co-form__title head">Get the template</p>
+          <p class="co-form__lead">No sign up and no email. Pick a format and the file downloads right away.</p>
+          <?php foreach ($doc['direct'] as $n => $d): ?>
+          <a class="btn btn--<?= $n === 0 ? 'primary' : 'ghost' ?>" href="<?= e(url($d[0])) ?>" download><?= e($d[1]) ?></a>
+          <?php endforeach; ?>
+          <p class="co-form__note"><strong>Please note:</strong> <?= e($doc['notice']) ?></p>
+          <details class="co-optin"<?= $flashMsg !== '' || !empty($flash['errors']) ? ' open' : '' ?>>
+            <summary>Want the desk to contact you? (optional)</summary>
+            <form class="co-optin__form" method="post" action="<?= e($action) ?>">
+              <div class="co-flash<?= $flashErr ? ' co-flash--error' : '' ?>" role="status" aria-live="polite"><?= e($flashMsg) ?></div>
+              <label class="field">Name<input class="input" type="text" name="name" autocomplete="name" required></label>
+              <label class="field">Email<input class="input" type="email" name="email" autocomplete="email" required></label>
+              <input type="hidden" name="format" value="<?= e($doc['formats'][0][0]) ?>">
+              <div class="co-hp" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+              <input type="hidden" name="form_ts" value="<?= time() ?>">
+              <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+              <button type="submit" class="btn btn--navy">Send and get the PDF</button>
+              <p class="co-form__note">We only use your email to reply to you about dispatch or paperwork. See our <a href="<?= e(url('/privacy-policy/')) ?>">privacy policy</a>.</p>
+            </form>
+          </details>
+        </div>
+        <?php else: ?>
         <form class="co-form" id="doc-download" method="post" action="<?= e($action) ?>" aria-labelledby="doc-form-title">
           <span class="co-form__eyebrow t-meta">Free download</span>
           <p class="co-form__title head" id="doc-form-title">Get the template</p>
@@ -48,6 +73,7 @@ $csrf = function_exists('csrf_token') ? (string) csrf_token() : '';
           <p class="co-form__note">We only use your email to send the file. See our <a href="<?= e(url('/privacy-policy/')) ?>">privacy policy</a>.</p>
           <p class="co-form__note"><strong>Please note:</strong> <?= e($doc['notice']) ?></p>
         </form>
+        <?php endif; ?>
       </div>
     </div>
   </div>

@@ -321,6 +321,10 @@ return [
     ],
     'doc-bol' => [
         [
+            'q' => 'Is the BOL template really free?',
+            'a' => 'Yes. The PDF and Word files download directly, without an account or an email. Use them for your own business.',
+        ],
+        [
             'q' => 'Is this BOL template fillable?',
             'a' => 'Yes. You can type in the PDF on your computer and print it, or print it blank and fill it by hand. The Word version is editable, so you can add your logo or change fields.',
         ],

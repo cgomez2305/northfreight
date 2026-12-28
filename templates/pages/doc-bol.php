@@ -1,6 +1,6 @@
 <?php
 /**
- * /resources/bol-template/ (DocBol.html): hero con la imagen del BOL real, What's inside + formulario de descarga,
+ * /resources/bol-template/ (DocBol.html): hero con la imagen del BOL real, What's inside + descarga directa (/downloads/, index.php),
  * ejemplo relleno campo por campo, How to use it, qué exige la norma y qué tipo usar, FAQ y relacionados.
  * Las dos imágenes (en blanco y ejemplo ficticio) salen del PDF con bin/make-bol-previews.py. Formulario: POST a esta misma URL (name, email, format, website=honeypot, form_ts, csrf).
  * Archivos en assets/downloads/ (bol-template.pdf / .docx), generados con bin/make-bol.py.
@@ -17,6 +17,7 @@ $doc = [
         ['Three signatures', 'shipper, driver and receiver, with date and time for detention proof'],
     ],
     'formats' => [['pdf', 'PDF (fill on screen or print)'], ['docx', 'Word (fill on your computer)']],
+    'direct'  => [['/downloads/bol-template.pdf', 'Download the PDF'], ['/downloads/bol-template.docx', 'Download for Word']],
     'submit'  => 'Download the BOL template',
     'notice'  => 'this is a generic template. Check it against what your shippers, brokers and receivers require before you use it.',
     'inside_title' => 'Every field of the BOL template, already in place',
@@ -109,8 +110,8 @@ partial('hero', [
     'eyebrow' => 'Free template',
     'lead'    => 'A straight bill of lading form you can fill on screen or print blank, with every field brokers, shippers and receivers expect. Free in PDF and Word. It is the same layout our desk files on every load.',
     'ctas'    => [
-        ['label' => 'Download the BOL template', 'href' => '#doc-download'],
-        ['label' => 'See a filled out example', 'href' => '#doc-example', 'variant' => 'ghost'],
+        ['label' => 'Download the PDF', 'href' => url('/downloads/bol-template.pdf')],
+        ['label' => 'Download for Word', 'href' => url('/downloads/bol-template.docx'), 'variant' => 'ghost'],
     ],
     'aside'   => $aside,
     'cls'     => 'co-hero',

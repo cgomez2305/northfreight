@@ -150,7 +150,28 @@ if ($collapsed === '/csp-report/' && $method === 'POST') {
     exit;
 }
 
-// --- Descargas de plantillas: solo salen del formulario (app/forms/download.php); la URL directa no existe ---
+// --- Descarga directa del BOL (fase BJ): URL estable y enlazable, sin formulario. Lista blanca; el canonical apunta a la página para que sea ella la que posicione ---
+if (preg_match('#^/downloads/bol-template\.(pdf|docx)$#', $collapsed, $m)) {
+    $file = NS_ROOT . '/assets/downloads/bol-template.' . $m[1];
+    if (!route_is_live('/resources/bol-template/') || !is_file($file)) {
+        ns_plain(404, 'Not found');
+    }
+    if ($method === 'POST') {
+        ns_plain(405, 'Method not allowed', ['Allow: GET, HEAD']);
+    }
+    header('Content-Type: ' . ($m[1] === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'));
+    header('Content-Disposition: attachment; filename="bol-template.' . $m[1] . '"');
+    header('Content-Length: ' . (int) filesize($file));
+    header('Link: <' . canonical(routes()['/resources/bol-template/']) . '>; rel="canonical"');
+    header('Cache-Control: public, max-age=3600');
+    header('X-Content-Type-Options: nosniff');
+    if ($method === 'GET') {
+        readfile($file);
+    }
+    exit;
+}
+
+// --- Descargas de plantillas: /assets/downloads/ no se sirve nunca; el BOL sale por /downloads/ (arriba) y el resto del formulario (app/forms/download.php); la URL directa no existe ---
 if (str_starts_with($collapsed, '/assets/downloads/')) {
     ns_plain(404, 'Not found');
 }
