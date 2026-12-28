@@ -3,7 +3,7 @@
  * Cuerpo compartido de doc-bol y doc-agreement (tras el hero): What's inside + formulario de descarga,
  * How to use it (4 pasos), FAQ en líneas + tarjetas relacionadas.
  * Espera $doc = [inside[[strong,resto]], form_title, formats[[valor,etiqueta]], submit, notice,
- *                steps_title, steps[[título,texto]], (FAQ: route_faq_items($route), de app/data/faq.php), related[rc…]] y $route. Datos del cliente: nada inventado.
+ *                steps_title, steps[[título,texto]], (FAQ: route_faq_items($route), de app/data/faq.php), related[rc…], after_form y after_steps (HTML opcional de la página)] y $route. Datos del cliente: nada inventado.
  */
 $action = url((string) $route['path']);
 $flashMsg = '';
@@ -30,7 +30,7 @@ $csrf = function_exists('csrf_token') ? (string) csrf_token() : '';
         </ul>
       </div>
       <div class="co-doc__side">
-        <form class="co-form" method="post" action="<?= e($action) ?>" aria-labelledby="doc-form-title">
+        <form class="co-form" id="doc-download" method="post" action="<?= e($action) ?>" aria-labelledby="doc-form-title">
           <span class="co-form__eyebrow t-meta">Free download</span>
           <p class="co-form__title head" id="doc-form-title">Get the template</p>
           <div class="co-flash<?= $flashErr ? ' co-flash--error' : '' ?>" role="status" aria-live="polite"><?= e($flashMsg) ?></div>
@@ -52,6 +52,7 @@ $csrf = function_exists('csrf_token') ? (string) csrf_token() : '';
     </div>
   </div>
 </section>
+<?= $doc['after_form'] ?? '' ?>
 
 <section class="section section--surface" aria-labelledby="doc-steps">
   <div class="container stack">
@@ -63,6 +64,7 @@ $csrf = function_exists('csrf_token') ? (string) csrf_token() : '';
     </ol>
   </div>
 </section>
+<?= $doc['after_steps'] ?? '' ?>
 
 <section class="section" aria-labelledby="doc-faq">
   <div class="container stack">

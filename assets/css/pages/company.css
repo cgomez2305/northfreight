@@ -108,6 +108,24 @@ a.card.card--dark.co-res:hover .card__code { color: var(--cyan-light); }
 .co-flash { padding: 12px 14px; background: var(--panel); border: 1px solid var(--hairline-strong); color: var(--text); font-size: 15px; line-height: 1.5; border-radius: var(--r-tile); }
 .co-flash:empty { display: none; }
 .co-flash--error { border-left-color: var(--text); font-weight: 600; }
+/* BOL: imagen del documento, ejemplo relleno y normas */
+.co-sheet { display: block; border-radius: var(--r-card); overflow: hidden; border: 1px solid var(--hairline-strong); }
+.co-sheet img { display: block; width: 100%; height: auto; }
+.co-sheet-wrap { width: 100%; max-width: 460px; align-self: center; }
+.co-form, #doc-example { scroll-margin-top: calc(var(--header-h) + 24px); }
+.co-example { display: grid; gap: clamp(32px, 5vw, 64px); align-items: start; }
+.co-example__pic { margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.co-rules { display: grid; gap: 48px clamp(32px, 5vw, 64px); }
+.co-prose h2 { margin: 0 0 20px; }
+.co-prose p, .co-prose li { font-size: 17px; line-height: 1.65; color: var(--text-2); }
+.co-prose p { margin: 0 0 16px; }
+.co-prose ul { margin: 0 0 16px; padding-left: 1.2em; list-style: disc; }
+.co-prose li::marker { color: var(--cyan-light); }
+.co-prose strong { color: var(--text); }
+@media (min-width: 1025px) {
+  .co-example { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  .co-rules { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 /* "How to use it" */
 .co-steps { display: flex; flex-direction: column; gap: 18px; max-width: 64ch; margin: 0; padding: 0 0 0 1.6em; list-style: decimal; }
 .co-steps li { display: list-item; padding-left: 6px; }

@@ -321,6 +321,18 @@ return [
     ],
     'doc-bol' => [
         [
+            'q' => 'Is this BOL template fillable?',
+            'a' => 'Yes. You can type in the PDF on your computer and print it, or print it blank and fill it by hand. The Word version is editable, so you can add your logo or change fields.',
+        ],
+        [
+            'q' => 'Who assigns the BOL number?',
+            'a' => 'Whoever issues the document, usually the shipper. If you issue it yourself, use your own sequence and do not repeat numbers. The PRO number is different: the carrier assigns it to track the freight.',
+        ],
+        [
+            'q' => 'Can I use this template for LTL freight?',
+            'a' => 'Yes, it has columns for handling units, NMFC number and freight class. Many LTL carriers prefer their own BOL form, so ask the carrier before pickup.',
+        ],
+        [
             'q' => 'Is a bill of lading the same as a proof of delivery?',
             'a' => 'No. The BOL travels with the freight from pickup. Once the receiver signs it at delivery, that signed copy becomes the proof of delivery (POD) you need to get paid.',
         ],
